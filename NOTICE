@@ -1,0 +1,64 @@
+Taktis
+Copyright 2026 Mario Laurato and Taktis Contributors
+
+This product includes or interacts with the following open-source libraries,
+standards, and public music metadata sources.
+
+================================================================================
+1. Core Software & Libraries
+================================================================================
+
+- React & React Native (MIT License)
+  Copyright (c) Meta Platforms, Inc. and affiliates.
+
+- Expo SDK & Expo Modules (MIT License)
+  (expo, expo-audio, expo-camera, expo-file-system, expo-image, expo-router,
+   expo-haptics, expo-blur, expo-linear-gradient, expo-linking)
+  Copyright (c) 650 Industries, Inc. (Expo).
+
+- AndroidX Media3 / ExoPlayer (Apache License 2.0)
+  Copyright (c) The Android Open Source Project.
+
+- Zustand (MIT License)
+  Copyright (c) Paul Henschel and contributors.
+
+- Ionicons / @expo/vector-icons (MIT License)
+  Copyright (c) Ionic / Expo.
+
+- SparkMD5 (WTFPL / MIT-compatible)
+  Copyright (c) André Cruz.
+
+- Google Cast SDK (Google APIs Terms of Service)
+  Used strictly for local Google Cast device discovery and playback casting.
+
+- Node.js 20 Standard Library (MIT License)
+  Taktis Engine 3.0 runs on pure Node.js 20 with zero external npm runtime
+  dependencies.
+
+================================================================================
+2. Open Music Metadata & Discovery Data Sources
+================================================================================
+
+- MusicBrainz (https://musicbrainz.org)
+  Open music encyclopedia data (CC0 / GPL where applicable), queried with
+  compliant User-Agent identification and rate-limiting.
+
+- Cover Art Archive (https://coverartarchive.org)
+  Joint project between the Internet Archive and MusicBrainz providing public
+  domain / Creative Commons album artwork.
+
+- Every Noise at Once (https://everynoise.com)
+  Genre taxonomy inspiration for the static 3D micro-genre atlas
+  (`engine/data/genre_atlas.json`).
+
+- Discogs (https://www.discogs.com)
+  Community music database and release metadata conventions.
+
+- ListenBrainz (https://listenbrainz.org)
+  Open-source music tracking and JSPF playlist API (optional, user-enabled).
+
+- Last.fm (https://www.last.fm)
+  Optional user-enabled scrobbling/discovery metadata API.
+
+- LRCLIB (https://lrclib.net)
+  Open community database for synchronized LRC lyrics (optional, user-enabled).

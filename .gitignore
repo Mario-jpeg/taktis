@@ -1,0 +1,45 @@
+# Dependencies & build caches
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+
+# Android build outputs & signing secrets
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/.gradle/
+mobile/android/app/.cxx/
+local.properties
+mobile/android/local.properties
+mobile/android/keystore.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Engine runtime caches & secrets
+.env
+.env.*
+!.env.example
+state/
+engine/state/
+engine/track_passports.json
+engine/artist_countries.json
+engine/user_profile*.json
+engine/data/*
+!engine/data/genre_atlas.json
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Local agent & workspace files
+GEMINI.md
+.antigravityignore
+CODEBASE_MAP.md
+mobile/
+START_LIVE_PREVIEW.bat

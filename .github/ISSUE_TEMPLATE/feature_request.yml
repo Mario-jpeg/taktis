@@ -1,0 +1,47 @@
+name: Feature Request
+description: Suggest an improvement or new feature for Taktis
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make Taktis better? Share it below!
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Area
+      options:
+        - Taktis Mobile (Android / Tablet / Android Auto)
+        - Audio & DSP (EQ, ReplayGain, Crossfade, Cache)
+        - Taktis Engine 3.0 (3D Matrix, Discovery, Mixes)
+        - Connect, Jam & LAN P2P
+        - Taktis Web Player / Docker
+        - Documentation / Translations
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or use case does this solve?
+      description: Describe the listening scenario or workflow you want to improve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working in Taktis.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or Additional Context
+      description: Any mockups, references, or extra details.
+    validations:
+      required: false

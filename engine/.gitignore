@@ -1,0 +1,16 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Runtime state, caches & logs
+state/
+cache/
+*.log
+track_passports.json
+artist_countries.json
+user_profile*.json
+negative_feedback.json
+artist_tags_cache.json
+data/*
+!data/genre_atlas.json

@@ -1,0 +1,114 @@
+name: taktis
+
+services:
+  taktis-engine:
+    image: ghcr.io/mario-jpeg/taktis-engine:latest
+    container_name: taktis-engine
+    restart: unless-stopped
+    ports:
+      - "${TAKTIS_ENGINE_PORT:-4536}:4536"
+    environment:
+      - PORT=4536
+      - TZ=${TZ:-Europe/Rome}
+      - SUBSONIC_URL=${SUBSONIC_URL:-${NAVIDROME_URL:-http://host.docker.internal:4533}}
+      - NAVIDROME_URL=${NAVIDROME_URL:-${SUBSONIC_URL:-http://host.docker.internal:4533}}
+      - SUBSONIC_USER=${SUBSONIC_USER:-}
+      - SUBSONIC_PASS=${SUBSONIC_PASS:-}
+      - NAVIDROME_USER=${NAVIDROME_USER:-${SUBSONIC_USER:-}}
+      - NAVIDROME_PASS=${NAVIDROME_PASS:-${SUBSONIC_PASS:-}}
+      - REMOTE_PROXY_URL=${REMOTE_PROXY_URL:-}
+      - LASTFM_API_KEY=${LASTFM_API_KEY:-}
+      - LASTFM_USER=${LASTFM_USER:-}
+      - LISTENBRAINZ_USER=${LISTENBRAINZ_USER:-}
+      - LISTENBRAINZ_TOKEN=${LISTENBRAINZ_TOKEN:-}
+      - TAKTIS_ENGINE_ADMIN_SECRET=${TAKTIS_ENGINE_ADMIN_SECRET:-${SYMBRAIN_ADMIN_SECRET:-}}
+      - SYMBRAIN_ADMIN_SECRET=${SYMBRAIN_ADMIN_SECRET:-}
+      - RESET_ADMIN_PASSWORD=${RESET_ADMIN_PASSWORD:-false}
+      - TAKTIS_ENGINE_DATA_DIR=/app/engine/state
+      - SYMBRAIN_DATA_DIR=/app/engine/state
+      - DATA_DIR=/app/engine/state
+    volumes:
+      - ${TAKTIS_DATA_DIR:-./data}/engine:/app/engine/state
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4536/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    x-casaos:
+      icon: https://raw.githubusercontent.com/Mario-jpeg/taktis/main/assets/logo.png
+      title:
+        en_us: Taktis Engine
+      index: /
+      port_map: "4536"
+      envs:
+        - container: TZ
+          description:
+            en_us: Timezone (e.g. Europe/Rome)
+        - container: SUBSONIC_URL
+          description:
+            en_us: Navidrome / Subsonic / Jellyfin server URL
+        - container: SUBSONIC_USER
+          description:
+            en_us: Subsonic / Navidrome username
+        - container: SUBSONIC_PASS
+          description:
+            en_us: Subsonic / Navidrome password or API token
+        - container: TAKTIS_ENGINE_ADMIN_SECRET
+          description:
+            en_us: Optional admin secret protecting the Engine Dashboard
+        - container: RESET_ADMIN_PASSWORD
+          description:
+            en_us: Set to true and restart to reset the Dashboard admin password (then set back to false)
+      ports:
+        - container: "4536"
+          description:
+            en_us: Taktis Engine 3.0 HTTP & Dashboard port
+      volumes:
+        - container: /app/engine/state
+          description:
+            en_us: Persistent Engine state, profiles, and discovery cache
+
+  taktis-web:
+    image: ghcr.io/mario-jpeg/taktis-web:latest
+    container_name: taktis-web
+    restart: unless-stopped
+    ports:
+      - "${TAKTIS_WEB_PORT:-8088}:8080"
+    environment:
+      - TZ=${TZ:-Europe/Rome}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    x-casaos:
+      icon: https://raw.githubusercontent.com/Mario-jpeg/taktis/main/assets/logo.png
+      title:
+        en_us: Taktis Web
+      index: /
+      port_map: "8088"
+      ports:
+        - container: "8080"
+          description:
+            en_us: Taktis Web Player HTTP port
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: taktis-web
+  icon: https://raw.githubusercontent.com/Mario-jpeg/taktis/main/assets/logo.png
+  author: Taktis
+  developer: Taktis
+  category: Media
+  scheme: http
+  index: /
+  port_map: "${TAKTIS_WEB_PORT:-8088}"
+  title:
+    en_us: Taktis Music
+  tagline:
+    en_us: Self-hosted Web Player & 3D Music Discovery Engine
+  description:
+    en_us: Taktis combines a lightweight Expo Web Player (taktis-web) and the Taktis Engine 3.0 (taktis-engine) for 3D genre recommendations, Connect/Jam sync, and Navidrome/Subsonic/Jellyfin playback.

@@ -1,0 +1,73 @@
+name: Bug Report
+description: Report a bug in Taktis Mobile, Taktis Engine, or Taktis Web
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill in the fields below and attach your sanitized `taktis_diagnostics.log` (exported in 1 tap from **Settings → Diagnostics & Support**).
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App / Engine Version
+      description: Visible in Settings → App Info (e.g. 1.1.1.7)
+      placeholder: "1.1.1.7"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device & OS Version
+      description: Phone/tablet model and Android version (or browser/NAS if Web/Docker)
+      placeholder: "e.g. Pixel 8 (Android 15) / Docker on Debian 12"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Connection Mode
+      description: Which mode were you using when the issue occurred?
+      options:
+        - Navidrome / Subsonic / OpenSubsonic
+        - Jellyfin / Emby
+        - Local-Only Mode (Solo Locale)
+        - Taktis Web Player (Docker)
+        - LAN P2P v2 (No-NAS)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: engine_status
+    attributes:
+      label: Taktis Engine 3.0 Connected?
+      options:
+        - "Yes (port 4536)"
+        - "No (Standalone / Local-Only)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened & Steps to Reproduce
+      description: Describe the expected behavior, what actually happened, and how to reproduce it.
+      placeholder: |
+        1. Open...
+        2. Tap...
+        3. Observe...
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics_log
+    attributes:
+      label: Diagnostics Log (`taktis_diagnostics.log`)
+      description: |
+        Enable **Verbose Diagnostics** in **Settings → Diagnostics & Support**, reproduce the issue, tap **Export Diagnostic Logs**, and drag & drop `taktis_diagnostics.log` here (credentials are automatically redacted).
+      placeholder: "Drag and drop taktis_diagnostics.log here, or paste relevant lines..."
+    validations:
+      required: false

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taktis Engine 3.0 — Dashboard</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body>
+  <!-- Auth Gate (First-Time Setup or Admin Login) -->
+  <div id="authView" class="auth-overlay">
+    <div class="auth-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div class="brand-row">
+          <div class="brand-icon">T</div>
+          <div>
+            <h1 class="brand-title">Taktis Engine 3.0</h1>
+            <p class="brand-sub" id="authSubtitle">Dashboard Admin Login</p>
+          </div>
+        </div>
+        <select id="authLangSelect" class="lang-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="it">IT</option>
+        </select>
+      </div>
+
+      <p id="authDesc" class="card-desc" style="margin-bottom: 16px;">
+        Enter the admin password (or <code>TAKTIS_ENGINE_ADMIN_SECRET</code>) to manage your music server, external discovery, and cache.
+      </p>
+
+      <form id="authForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label for="authPassword" id="authPasswordLabel">Admin password</label>
+          <input id="authPassword" type="password" placeholder="••••••••" autocomplete="current-password" required minlength="8">
+        </div>
+        <div class="field hidden" id="authConfirmWrap">
+          <label for="authPasswordConfirm" data-i18n="auth.confirmPassword">Confirm password</label>
+          <input id="authPasswordConfirm" type="password" data-i18n-placeholder="auth.repeatPassword" placeholder="Repeat password" autocomplete="new-password" minlength="8">
+        </div>
+        <div id="authError" class="status-banner err hidden"></div>
+        <button type="submit" class="btn-primary" id="authSubmitBtn">Sign in</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Dashboard -->
+  <div id="dashView" class="shell hidden">
+    <header class="topbar">
+      <div class="brand-row" style="margin:0;">
+        <div class="brand-icon">T</div>
+        <div>
+          <h1 class="brand-title">Taktis Engine 3.0</h1>
+          <p class="brand-sub" data-i18n="topbar.subtitle">Web Dashboard • Configuration, External Discovery &amp; System</p>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <span class="pill ok" id="pillStatus" data-i18n="topbar.online">● Online</span>
+        <span class="pill" id="pillPort">Port 4536</span>
+        <span class="pill" id="pillUptime">Uptime —</span>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="it">IT</option>
+        </select>
+        <a href="/catalog" target="_blank" rel="noopener" class="btn-link btn-secondary" data-i18n="topbar.catalogMonitor">Catalog Monitor</a>
+        <button type="button" class="btn-secondary" id="btnRefreshAll" data-i18n="topbar.refresh">Refresh</button>
+        <button type="button" class="btn-danger" id="btnLogout" data-i18n="topbar.logout">Sign out</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- 1. Music Server & Indexing -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="server.title">Music Server &amp; Indexing</h2>
+            <p class="card-desc" data-i18n="server.desc">Navidrome / Subsonic connection and in-memory 3D catalog status.</p>
+          </div>
+          <span class="pill" id="pillSyncState">Ready</span>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-val" id="statTracks">0</div>
+            <div class="stat-lbl" data-i18n="server.tracksIndexed">Indexed tracks</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="statArtists">0</div>
+            <div class="stat-lbl" data-i18n="server.artists">Artists</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="statPassports">0</div>
+            <div class="stat-lbl" data-i18n="server.passports">4-Genre Passports</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px;">
+            <span id="statDeepLabel">Deep enrichment</span>
+            <span id="statLastSync">Last sync: —</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="deepProgressBar"></div></div>
+        </div>
+
+        <hr class="sub-divider">
+
+        <form id="subsonicForm" class="form-grid">
+          <div class="field full">
+            <label for="cfgNavUrl" data-i18n="server.navUrlLabel">Navidrome / Subsonic URL</label>
+            <input id="cfgNavUrl" type="url" placeholder="http://your-nas-ip:4533">
+          </div>
+          <div class="field">
+            <label for="cfgSubUser" data-i18n="server.subUserLabel">Subsonic Username</label>
+            <input id="cfgSubUser" type="text" placeholder="admin" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="cfgSubPass">
+              <span data-i18n="server.subPassLabel">Subsonic Password</span>
+              <span id="badgeSubPass" style="color:var(--green);font-size:11px;"></span>
+            </label>
+            <input id="cfgSubPass" type="password" data-i18n-placeholder="common.keepEmpty" placeholder="Leave empty to keep" autocomplete="new-password">
+          </div>
+          <div class="field full">
+            <div class="btn-row">
+              <button type="submit" class="btn-primary" id="btnSaveSubsonic" data-i18n="server.saveBtn">Save server</button>
+              <button type="button" class="btn-secondary" id="btnTestSubsonic" data-i18n="server.testBtn">Test connection</button>
+              <button type="button" class="btn-secondary" id="btnManualScan" data-i18n="server.scanBtn">Run manual scan</button>
+            </div>
+          </div>
+        </form>
+        <div id="subsonicStatus" class="status-banner hidden"></div>
+      </section>
+
+      <!-- 2. External Discovery (Last.fm & ListenBrainz) -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="discovery.title">External Discovery (Last.fm &amp; ListenBrainz)</h2>
+            <p class="card-desc" data-i18n-html="discovery.desc">Managed centrally on Engine and served to the app via <code>/api/discovery/weekly</code>.</p>
+          </div>
+          <span class="pill" id="pillWeeklyCount">0 playlists</span>
+        </div>
+
+        <div class="btn-row" id="weeklyProviderPills">
+          <span class="pill" id="pillLbStatus">ListenBrainz: Not configured</span>
+          <span class="pill" id="pillLfmStatus">Last.fm: Not configured</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);" id="weeklyLastUpdate">Last weekly playlist update: —</div>
+
+        <hr class="sub-divider">
+
+        <form id="discoveryForm" class="form-grid">
+          <div class="field">
+            <label for="cfgLbUser" data-i18n="discovery.lbUser">ListenBrainz Username</label>
+            <input id="cfgLbUser" type="text" data-i18n-placeholder="discovery.userPlaceholder" placeholder="e.g. your_username" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="cfgLbToken">
+              <span data-i18n="discovery.lbToken">ListenBrainz Token (optional)</span>
+              <span id="badgeLbToken" style="color:var(--green);font-size:11px;"></span>
+            </label>
+            <input id="cfgLbToken" type="password" data-i18n-placeholder="common.keepEmpty" placeholder="Leave empty to keep" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label for="cfgLfmUser" data-i18n="discovery.lfmUser">Last.fm Username</label>
+            <input id="cfgLfmUser" type="text" data-i18n-placeholder="discovery.userPlaceholder" placeholder="e.g. your_username" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="cfgLfmKey">
+              <span data-i18n="discovery.lfmKey">Last.fm API Key</span>
+              <span id="badgeLfmKey" style="color:var(--green);font-size:11px;"></span>
+            </label>
+            <input id="cfgLfmKey" type="password" data-i18n-placeholder="common.keepEmpty" placeholder="Leave empty to keep" autocomplete="new-password">
+          </div>
+          <div class="field full">
+            <div class="btn-row">
+              <button type="submit" class="btn-primary" id="btnSaveDiscovery" data-i18n="discovery.saveBtn">Save External Discovery</button>
+              <button type="button" class="btn-secondary" id="btnRefreshWeekly" data-i18n="discovery.refreshBtn">Refresh playlists now</button>
+            </div>
+          </div>
+        </form>
+        <div id="discoveryStatus" class="status-banner hidden"></div>
+
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12.5px;" data-i18n="discovery.perUserTitle">Per-User Overrides (Multi-User Navidrome)</strong>
+          </div>
+          <div class="list-box" id="discoveryUsersList"></div>
+          <form id="discoveryUserForm" class="row-2" style="grid-template-columns:repeat(5, 1fr);gap:8px;align-items:end;">
+            <div class="field">
+              <label for="cfgOvNavUser" data-i18n="discovery.ovNavUser">Navidrome User</label>
+              <input id="cfgOvNavUser" type="text" placeholder="username" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="cfgOvLbUser" data-i18n="discovery.ovLbUser">ListenBrainz</label>
+              <input id="cfgOvLbUser" type="text" placeholder="lb_user" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="cfgOvLbToken" data-i18n="discovery.ovLbToken">LB Token</label>
+              <input id="cfgOvLbToken" type="password" placeholder="optional" autocomplete="new-password">
+            </div>
+            <div class="field">
+              <label for="cfgOvLfmUser" data-i18n="discovery.ovLfmUser">Last.fm</label>
+              <input id="cfgOvLfmUser" type="text" placeholder="lfm_user" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="cfgOvLfmKey" data-i18n="discovery.ovLfmKey">LFM API Key</label>
+              <input id="cfgOvLfmKey" type="password" placeholder="optional" autocomplete="new-password">
+            </div>
+            <div class="field full">
+              <button type="submit" class="btn-secondary" id="btnSaveDiscoveryUser" data-i18n="discovery.ovSaveBtn">Save user override</button>
+            </div>
+          </form>
+          <div id="discoveryUserStatus" class="status-banner hidden"></div>
+        </div>
+      </section>
+
+      <!-- 3. Quick Connect App (QR Code) -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="qr.title">Quick App Connect (QR Code)</h2>
+            <p class="card-desc" data-i18n-html="qr.desc">Scan from the Taktis app (Settings → Server / Engine) or copy the <code>taktis://connect</code> link.</p>
+          </div>
+        </div>
+
+        <div class="qr-layout">
+          <div class="qr-box" id="qrContainer"></div>
+          <div class="qr-controls">
+            <div class="field">
+              <label for="qrEngineUrl" data-i18n="qr.engineUrlLabel">Taktis Engine URL (reachable from phone)</label>
+              <input id="qrEngineUrl" type="url" placeholder="http://your-nas-ip:4536">
+            </div>
+            <div class="field">
+              <label for="qrNavUrl" data-i18n="qr.navUrlLabel">Navidrome / Subsonic URL (optional)</label>
+              <input id="qrNavUrl" type="url" placeholder="http://your-nas-ip:4533">
+            </div>
+            <div class="code-box" id="qrPayloadPreview">taktis://connect?...</div>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="btnCopyQuickLink" data-i18n="qr.copyBtn">Copy quick link</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Discovery Cache & Connect / Jam -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="cache.title">Discovery Cache &amp; Connect / Jam</h2>
+            <p class="card-desc" data-i18n="cache.desc">Discovery audio/metadata cache usage and active multi-device sessions.</p>
+          </div>
+          <button type="button" class="btn-danger" id="btnClearCache" data-i18n="cache.clearBtn">Clear cache</button>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-val" id="statCacheEntries">0</div>
+            <div class="stat-lbl" data-i18n="cache.entries">Discovery Cache Entries</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="statCacheSize">0 MB</div>
+            <div class="stat-lbl" id="statCacheMax">of 4096 MB</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="statConnectCount">0</div>
+            <div class="stat-lbl" data-i18n="cache.connectDevices">Connect Devices</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="statJamCount">0</div>
+            <div class="stat-lbl" data-i18n="cache.jamRooms">Jam Rooms</div>
+          </div>
+        </div>
+
+        <div>
+          <label style="margin-bottom:6px;" data-i18n="cache.activeDevices">Active Connect devices</label>
+          <div class="list-box" id="connectDevicesList">
+            <div class="list-item"><span style="color:var(--muted);" data-i18n="cache.noDevices">No connected devices</span></div>
+          </div>
+        </div>
+
+        <div>
+          <label style="margin-bottom:6px;" data-i18n="cache.activeRooms">Active Jam rooms</label>
+          <div class="list-box" id="jamRoomsList">
+            <div class="list-item"><span style="color:var(--muted);" data-i18n="cache.noRooms">No active Jam rooms</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Dashboard Admin Password -->
+      <section class="card full-span">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="adminPass.title">Dashboard Admin Password</h2>
+            <p class="card-desc" data-i18n="adminPass.desc">Change the administrator password used to access this Web Dashboard.</p>
+          </div>
+          <span class="pill" id="pillAdminAuthMode">Local</span>
+        </div>
+
+        <div id="adminEnvNotice" class="status-banner hidden" data-i18n-html="adminPass.envManaged">
+          Managed via <code>TAKTIS_ENGINE_ADMIN_SECRET</code> in <code>.env</code>. Remove it from <code>.env</code> and restart the container to change the password from the browser.
+        </div>
+
+        <form id="changePasswordForm" class="stack">
+          <div class="row-2" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="field">
+              <label for="cfgCurrAdminPass" data-i18n="adminPass.currentLabel">Current password</label>
+              <input id="cfgCurrAdminPass" type="password" autocomplete="current-password">
+            </div>
+            <div class="field">
+              <label for="cfgNewAdminPass" data-i18n="adminPass.newLabel">New password (min 8 chars)</label>
+              <input id="cfgNewAdminPass" type="password" autocomplete="new-password">
+            </div>
+            <div class="field">
+              <label for="cfgConfirmAdminPass" data-i18n="adminPass.confirmLabel">Confirm new password</label>
+              <input id="cfgConfirmAdminPass" type="password" autocomplete="new-password">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn-primary" id="btnChangeAdminPass" data-i18n="adminPass.saveBtn">Update password</button>
+          </div>
+          <div id="adminPassStatus" class="status-banner hidden"></div>
+        </form>
+      </section>
+
+      <!-- 6. Essential Engine Logs -->
+      <section class="card full-span">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="logs.title">Essential Engine Logs</h2>
+            <p class="card-desc" data-i18n="logs.desc">Recent runtime events (sync, discovery, configuration, errors).</p>
+          </div>
+          <span class="pill" id="pillLogCount">0 lines</span>
+        </div>
+        <div class="logs-box" id="logsBox"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/dashboard/qr.js"></script>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

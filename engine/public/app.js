@@ -1,0 +1,968 @@
+(function () {
+  'use strict';
+
+  const TOKEN_KEY = 'taktis_dash_token';
+  const LANG_KEY = 'taktis_dash_lang';
+  let authToken = sessionStorage.getItem(TOKEN_KEY) || '';
+  let isFirstTimeSetup = false;
+  let pollTimer = null;
+  let lastOverviewData = null;
+
+  const I18N = {
+    en: {
+      'auth.confirmPassword': 'Confirm password',
+      'auth.repeatPassword': 'Repeat password',
+      'auth.setupSubtitle': 'Configure Admin Password (First Boot)',
+      'auth.setupDesc': 'No admin password is configured yet. Set a new password (at least 8 characters) to protect the Web Dashboard.',
+      'auth.newPassword': 'New password',
+      'auth.setupBtn': 'Save & Sign in',
+      'auth.loginSubtitle': 'Dashboard Admin Login',
+      'auth.loginDesc': 'Enter the admin password (or <code>TAKTIS_ENGINE_ADMIN_SECRET</code>) to manage your music server, external discovery, and cache.',
+      'auth.passwordLabel': 'Admin password',
+      'auth.loginBtn': 'Sign in',
+      'auth.sessionExpired': 'Session expired or invalid password.',
+      'auth.pwdMinLen': 'Password must be at least 8 characters.',
+      'auth.pwdMismatch': 'Passwords do not match.',
+      'auth.failed': 'Authentication failed',
+      'auth.networkErr': 'Network error',
+      'auth.unreachable': 'Unable to reach Taktis Engine.',
+      'topbar.subtitle': 'Web Dashboard • Configuration, External Discovery & System',
+      'topbar.online': '● Online',
+      'topbar.port': 'Port {port}',
+      'topbar.uptime': 'Uptime {uptime}',
+      'topbar.catalogMonitor': 'Catalog Monitor',
+      'topbar.refresh': 'Refresh',
+      'topbar.logout': 'Sign out',
+      'common.keepEmpty': 'Leave empty to keep',
+      'common.setF': '● Set',
+      'common.setM': '● Set',
+      'common.saveErr': 'Save error',
+      'server.title': 'Music Server & Indexing',
+      'server.desc': 'Navidrome / Subsonic connection and in-memory 3D catalog status.',
+      'server.ready': 'Ready',
+      'server.scanning': 'Scanning...',
+      'server.tracksIndexed': 'Indexed tracks',
+      'server.artists': 'Artists',
+      'server.passports': '4-Genre Passports',
+      'server.deepLabel': 'Deep enrichment: {done} / {total} ({pct}%)',
+      'server.lastSync': 'Last sync: {date}',
+      'server.navUrlLabel': 'Navidrome / Subsonic URL',
+      'server.subUserLabel': 'Subsonic Username',
+      'server.subPassLabel': 'Subsonic Password',
+      'server.saveBtn': 'Save server',
+      'server.testBtn': 'Test connection',
+      'server.scanBtn': 'Run manual scan',
+      'server.savedBanner': 'Music server configuration saved.',
+      'server.savedToast': 'Music server updated',
+      'server.testing': 'Testing connection...',
+      'server.testOk': 'Connected to {type} ({ver}) in {ms} ms',
+      'server.testFail': 'Connection failed: {err}',
+      'server.scanRunning': 'Scanning NAS library...',
+      'server.scanOk': 'Scan complete: {tracks} tracks, {artists} artists, {passports} passports.',
+      'server.scanToast': 'Scan complete',
+      'server.scanErr': 'Error during scan',
+      'discovery.title': 'External Discovery (Last.fm & ListenBrainz)',
+      'discovery.desc': 'Managed centrally on Engine and served to the app via <code>/api/discovery/weekly</code>.',
+      'discovery.playlistsCount': '{count} playlists',
+      'discovery.lastUpdate': 'Last weekly playlist update: {date}',
+      'discovery.lbUser': 'ListenBrainz Username',
+      'discovery.lbToken': 'ListenBrainz Token (optional)',
+      'discovery.lfmUser': 'Last.fm Username',
+      'discovery.lfmKey': 'Last.fm API Key',
+      'discovery.userPlaceholder': 'e.g. your_username',
+      'discovery.saveBtn': 'Save External Discovery',
+      'discovery.refreshBtn': 'Refresh playlists now',
+      'discovery.lbErr': 'ListenBrainz: Error ({err})',
+      'discovery.lbOk': 'ListenBrainz: Active ({count})',
+      'discovery.lbOff': 'ListenBrainz: Not configured',
+      'discovery.lfmErr': 'Last.fm: Error ({err})',
+      'discovery.lfmOk': 'Last.fm: Active ({count})',
+      'discovery.lfmOff': 'Last.fm: Not configured',
+      'discovery.savedBanner': 'External Discovery credentials saved. Refreshing playlists...',
+      'discovery.savedToast': 'External Discovery updated',
+      'discovery.refreshing': 'Refreshing weekly playlists from ListenBrainz / Last.fm...',
+      'discovery.refreshedBanner': 'Updated {count} weekly playlists.',
+      'discovery.refreshedToast': 'Weekly playlists updated',
+      'discovery.refreshErr': 'Playlist refresh error',
+      'discovery.perUserTitle': 'Per-User Overrides (Multi-User Navidrome)',
+      'discovery.ovNavUser': 'Navidrome User',
+      'discovery.ovLbUser': 'ListenBrainz',
+      'discovery.ovLbToken': 'LB Token',
+      'discovery.ovLfmUser': 'Last.fm',
+      'discovery.ovLfmKey': 'LFM API Key',
+      'discovery.ovSaveBtn': 'Save user override',
+      'discovery.ovEmpty': 'No per-user overrides (all users use the default account above).',
+      'discovery.ovRemove': 'Remove',
+      'discovery.ovSaved': 'Saved discovery override for {user}.',
+      'discovery.ovRemoved': 'Removed override for {user}.',
+      'discovery.ovUserRequired': 'Enter a Navidrome username.',
+      'qr.title': 'Quick App Connect (QR Code)',
+      'qr.desc': 'Scan from the Taktis app (Settings → Server / Engine) or copy the <code>taktis://connect</code> link.',
+      'qr.engineUrlLabel': 'Taktis Engine URL (reachable from phone)',
+      'qr.navUrlLabel': 'Navidrome / Subsonic URL (optional)',
+      'qr.copyBtn': 'Copy quick link',
+      'qr.copiedToast': 'Quick link copied to clipboard',
+      'qr.copyFallback': 'Copy manually from the link box',
+      'cache.title': 'Discovery Cache & Connect / Jam',
+      'cache.desc': 'Discovery audio/metadata cache usage and active multi-device sessions.',
+      'cache.clearBtn': 'Clear cache',
+      'cache.clearedToast': 'Cache cleared ({count} entries removed)',
+      'cache.entries': 'Discovery Cache Entries',
+      'cache.maxOf': 'of {max}',
+      'cache.connectDevices': 'Connect Devices',
+      'cache.jamRooms': 'Jam Rooms',
+      'cache.activeDevices': 'Active Connect devices',
+      'cache.noDevices': 'No connected devices',
+      'cache.paused': 'Paused / idle',
+      'cache.playing': 'Playing',
+      'cache.online': 'Online',
+      'cache.activeRooms': 'Active Jam rooms',
+      'cache.noRooms': 'No active Jam rooms',
+      'cache.roomLabel': 'Room {code}',
+      'cache.roomMeta': 'Host: {host} • Guests: {guests}',
+      'cache.active': 'Active',
+      'logs.title': 'Essential Engine Logs',
+      'logs.desc': 'Recent runtime events (sync, discovery, configuration, errors).',
+      'logs.linesCount': '{count} lines',
+      'logs.empty': 'No recent logs.',
+      'adminPass.title': 'Dashboard Admin Password',
+      'adminPass.desc': 'Change the administrator password used to access this Web Dashboard.',
+      'adminPass.modeLocal': 'Local password',
+      'adminPass.modeEnv': 'Managed via .env',
+      'adminPass.envManaged': 'Managed via <code>TAKTIS_ENGINE_ADMIN_SECRET</code> in <code>.env</code>. Remove it from <code>.env</code> and restart the container to change the password from the browser.',
+      'adminPass.currentLabel': 'Current password',
+      'adminPass.newLabel': 'New password (min 8 chars)',
+      'adminPass.confirmLabel': 'Confirm new password',
+      'adminPass.saveBtn': 'Update password',
+      'adminPass.currRequired': 'Enter your current password.',
+      'adminPass.savedBanner': 'Admin password updated successfully.',
+      'adminPass.savedToast': 'Admin password updated',
+    },
+    it: {
+      'auth.confirmPassword': 'Conferma password',
+      'auth.repeatPassword': 'Ripeti la password',
+      'auth.setupSubtitle': 'Configura password amministratore (Primo avvio)',
+      'auth.setupDesc': 'Nessuna password amministratore configurata. Imposta una nuova password (minimo 8 caratteri) per proteggere la Dashboard Web.',
+      'auth.newPassword': 'Nuova password',
+      'auth.setupBtn': 'Salva e Accedi',
+      'auth.loginSubtitle': 'Accesso amministratore Dashboard',
+      'auth.loginDesc': 'Inserisci la password amministratore (o <code>TAKTIS_ENGINE_ADMIN_SECRET</code>) per gestire server musicale, scoperte esterne e cache.',
+      'auth.passwordLabel': 'Password amministratore',
+      'auth.loginBtn': 'Accedi',
+      'auth.sessionExpired': 'Sessione scaduta o password non valida.',
+      'auth.pwdMinLen': 'La password deve contenere almeno 8 caratteri.',
+      'auth.pwdMismatch': 'Le password non coincidono.',
+      'auth.failed': 'Autenticazione fallita',
+      'auth.networkErr': 'Errore di rete',
+      'auth.unreachable': 'Impossibile contattare Taktis Engine.',
+      'topbar.subtitle': 'Dashboard Web • Configurazione, Scoperte Esterne & Sistema',
+      'topbar.online': '● Online',
+      'topbar.port': 'Porta {port}',
+      'topbar.uptime': 'Uptime {uptime}',
+      'topbar.catalogMonitor': 'Monitor Catalogo',
+      'topbar.refresh': 'Aggiorna',
+      'topbar.logout': 'Esci',
+      'common.keepEmpty': 'Lascia vuoto per mantenere',
+      'common.setF': '● Impostata',
+      'common.setM': '● Impostato',
+      'common.saveErr': 'Errore salvataggio',
+      'server.title': 'Server Musicale & Indicizzazione',
+      'server.desc': 'Connessione Navidrome / Subsonic e stato catalogo 3D in memoria.',
+      'server.ready': 'Pronto',
+      'server.scanning': 'Scansione in corso...',
+      'server.tracksIndexed': 'Brani indicizzati',
+      'server.artists': 'Artisti',
+      'server.passports': 'Passaporti 4-Generi',
+      'server.deepLabel': 'Arricchimento profondo: {done} / {total} ({pct}%)',
+      'server.lastSync': 'Ultimo sync: {date}',
+      'server.navUrlLabel': 'URL Navidrome / Subsonic',
+      'server.subUserLabel': 'Username Subsonic',
+      'server.subPassLabel': 'Password Subsonic',
+      'server.saveBtn': 'Salva server',
+      'server.testBtn': 'Testa connessione',
+      'server.scanBtn': 'Avvia scansione manuale',
+      'server.savedBanner': 'Configurazione server musicale salvata.',
+      'server.savedToast': 'Server musicale aggiornato',
+      'server.testing': 'Test connessione in corso...',
+      'server.testOk': 'Connesso a {type} ({ver}) in {ms} ms',
+      'server.testFail': 'Connessione fallita: {err}',
+      'server.scanRunning': 'Scansione libreria NAS in corso...',
+      'server.scanOk': 'Scansione completata: {tracks} brani, {artists} artisti, {passports} passaporti.',
+      'server.scanToast': 'Scansione completata',
+      'server.scanErr': 'Errore durante la scansione',
+      'discovery.title': 'Scoperte Esterne (Last.fm & ListenBrainz)',
+      'discovery.desc': "Gestite centralmente sull'Engine e servite all'app su <code>/api/discovery/weekly</code>.",
+      'discovery.playlistsCount': '{count} playlist',
+      'discovery.lastUpdate': 'Ultimo aggiornamento playlist settimanali: {date}',
+      'discovery.lbUser': 'ListenBrainz Username',
+      'discovery.lbToken': 'ListenBrainz Token (opzionale)',
+      'discovery.lfmUser': 'Last.fm Username',
+      'discovery.lfmKey': 'Last.fm API Key',
+      'discovery.userPlaceholder': 'es. your_username',
+      'discovery.saveBtn': 'Salva Scoperte Esterne',
+      'discovery.refreshBtn': 'Aggiorna playlist ora',
+      'discovery.lbErr': 'ListenBrainz: Errore ({err})',
+      'discovery.lbOk': 'ListenBrainz: Attivo ({count})',
+      'discovery.lbOff': 'ListenBrainz: Non configurato',
+      'discovery.lfmErr': 'Last.fm: Errore ({err})',
+      'discovery.lfmOk': 'Last.fm: Attivo ({count})',
+      'discovery.lfmOff': 'Last.fm: Non configurato',
+      'discovery.savedBanner': 'Credenziali Scoperte Esterne salvate. Aggiorno playlist...',
+      'discovery.savedToast': 'Scoperte Esterne aggiornate',
+      'discovery.refreshing': 'Aggiornamento playlist settimanali da ListenBrainz / Last.fm...',
+      'discovery.refreshedBanner': 'Aggiornate {count} playlist settimanali.',
+      'discovery.refreshedToast': 'Playlist settimanali aggiornate',
+      'discovery.refreshErr': 'Errore aggiornamento playlist',
+      'discovery.perUserTitle': 'Override per Utente (Multi-Utente Navidrome)',
+      'discovery.ovNavUser': 'Utente Navidrome',
+      'discovery.ovLbUser': 'ListenBrainz',
+      'discovery.ovLbToken': 'Token LB',
+      'discovery.ovLfmUser': 'Last.fm',
+      'discovery.ovLfmKey': 'API Key LFM',
+      'discovery.ovSaveBtn': 'Salva override utente',
+      'discovery.ovEmpty': 'Nessun override per utente (tutti usano l\'account predefinito sopra).',
+      'discovery.ovRemove': 'Rimuovi',
+      'discovery.ovSaved': 'Override salvato per {user}.',
+      'discovery.ovRemoved': 'Override rimosso per {user}.',
+      'discovery.ovUserRequired': 'Inserisci lo username Navidrome.',
+      'qr.title': 'Collegamento Rapido App (QR Code)',
+      'qr.desc': "Scansiona dall'app Taktis (Impostazioni → Server / Engine) oppure copia il link <code>taktis://connect</code>.",
+      'qr.engineUrlLabel': 'URL Taktis Engine (raggiungibile dal telefono)',
+      'qr.navUrlLabel': 'URL Navidrome / Subsonic (opzionale)',
+      'qr.copyBtn': 'Copia link rapido',
+      'qr.copiedToast': 'Link rapido copiato negli appunti',
+      'qr.copyFallback': 'Copia manuale dal riquadro link',
+      'cache.title': 'Cache Scoperte & Connect / Jam',
+      'cache.desc': 'Spazio cache audio/metadati scoperte e sessioni multi-dispositivo attive.',
+      'cache.clearBtn': 'Pulisci cache',
+      'cache.clearedToast': 'Cache pulita ({count} voci rimosse)',
+      'cache.entries': 'Voci cache Scoperte',
+      'cache.maxOf': 'su {max}',
+      'cache.connectDevices': 'Dispositivi Connect',
+      'cache.jamRooms': 'Stanze Jam',
+      'cache.activeDevices': 'Dispositivi Connect attivi',
+      'cache.noDevices': 'Nessun dispositivo connesso',
+      'cache.paused': 'In pausa / inattivo',
+      'cache.playing': 'In riproduzione',
+      'cache.online': 'Online',
+      'cache.activeRooms': 'Stanze Jam attive',
+      'cache.noRooms': 'Nessuna stanza Jam attiva',
+      'cache.roomLabel': 'Stanza {code}',
+      'cache.roomMeta': 'Host: {host} • Ospiti: {guests}',
+      'cache.active': 'Attiva',
+      'logs.title': 'Log Essenziali Engine',
+      'logs.desc': 'Ultimi eventi di runtime (sync, scoperte, configurazione, errori).',
+      'logs.linesCount': '{count} righe',
+      'logs.empty': 'Nessun log recente.',
+      'adminPass.title': 'Password Amministratore Dashboard',
+      'adminPass.desc': 'Modifica la password amministratore usata per accedere a questa Dashboard Web.',
+      'adminPass.modeLocal': 'Password locale',
+      'adminPass.modeEnv': 'Gestita da .env',
+      'adminPass.envManaged': 'Gestita tramite <code>TAKTIS_ENGINE_ADMIN_SECRET</code> in <code>.env</code>. Rimuovila da <code>.env</code> e riavvia il container per cambiarla dal browser.',
+      'adminPass.currentLabel': 'Password attuale',
+      'adminPass.newLabel': 'Nuova password (min 8 caratteri)',
+      'adminPass.confirmLabel': 'Conferma nuova password',
+      'adminPass.saveBtn': 'Aggiorna password',
+      'adminPass.currRequired': 'Inserisci la password attuale.',
+      'adminPass.savedBanner': 'Password amministratore aggiornata con successo.',
+      'adminPass.savedToast': 'Password aggiornata',
+    },
+  };
+
+  function getLangPref() {
+    const v = localStorage.getItem(LANG_KEY);
+    return v === 'it' ? 'it' : 'en';
+  }
+
+  function resolveLang() {
+    return getLangPref();
+  }
+
+  function t(key, vars) {
+    const lang = resolveLang();
+    let str = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+      }
+    }
+    return str;
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  function applyTranslations() {
+    const lang = resolveLang();
+    const pref = getLangPref();
+    document.documentElement.lang = lang;
+    if ($('langSelect')) $('langSelect').value = pref;
+    if ($('authLangSelect')) $('authLangSelect').value = pref;
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+      el.innerHTML = t(el.getAttribute('data-i18n-html'));
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+    });
+
+    if (!$('authView').classList.contains('hidden')) {
+      updateAuthGateLabels();
+    }
+    if (lastOverviewData && !$('dashView').classList.contains('hidden')) {
+      renderOverview(lastOverviewData, false);
+    }
+  }
+
+  function setLangPref(val) {
+    localStorage.setItem(LANG_KEY, val);
+    applyTranslations();
+  }
+
+  if ($('langSelect')) $('langSelect').addEventListener('change', (e) => setLangPref(e.target.value));
+  if ($('authLangSelect')) $('authLangSelect').addEventListener('change', (e) => setLangPref(e.target.value));
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }[c]));
+  }
+
+  function formatUptime(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const dayUnit = resolveLang() === 'it' ? 'g' : 'd';
+    if (d > 0) return `${d}${dayUnit} ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m ${s % 60}s`;
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleString();
+    } catch {
+      return String(iso);
+    }
+  }
+
+  function formatBytesMb(bytes) {
+    const mb = (Number(bytes) || 0) / (1024 * 1024);
+    return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+  }
+
+  async function apiFetch(url, opts = {}) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    if (authToken) headers['X-Taktis-Token'] = authToken;
+    const res = await fetch(url, { ...opts, headers });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      authToken = '';
+      sessionStorage.removeItem(TOKEN_KEY);
+      showAuthGate(false, t('auth.sessionExpired'));
+      throw new Error(data.error || 'Unauthorized');
+    }
+    return { status: res.status, ok: res.ok, data };
+  }
+
+  function updateAuthGateLabels() {
+    if (isFirstTimeSetup) {
+      $('authSubtitle').textContent = t('auth.setupSubtitle');
+      $('authDesc').innerHTML = t('auth.setupDesc');
+      $('authPasswordLabel').textContent = t('auth.newPassword');
+      $('authPassword').minLength = 8;
+      $('authPassword').autocomplete = 'new-password';
+      $('authConfirmWrap').classList.remove('hidden');
+      $('authPasswordConfirm').required = true;
+      $('authPasswordConfirm').minLength = 8;
+      $('authSubmitBtn').textContent = t('auth.setupBtn');
+    } else {
+      $('authSubtitle').textContent = t('auth.loginSubtitle');
+      $('authDesc').innerHTML = t('auth.loginDesc');
+      $('authPasswordLabel').textContent = t('auth.passwordLabel');
+      $('authPassword').minLength = 1;
+      $('authPassword').autocomplete = 'current-password';
+      $('authConfirmWrap').classList.add('hidden');
+      $('authPasswordConfirm').required = false;
+      $('authSubmitBtn').textContent = t('auth.loginBtn');
+    }
+  }
+
+  function showAuthGate(setupMode, errMsg) {
+    isFirstTimeSetup = setupMode;
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    $('dashView').classList.add('hidden');
+    $('authView').classList.remove('hidden');
+    updateAuthGateLabels();
+
+    const errEl = $('authError');
+    if (errMsg) {
+      errEl.textContent = errMsg;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.classList.add('hidden');
+    }
+  }
+
+  function showDashboard() {
+    $('authView').classList.add('hidden');
+    $('dashView').classList.remove('hidden');
+    applyTranslations();
+    loadOverview(true);
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(() => loadOverview(false), 15000);
+  }
+
+  function buildQuickConnectUri() {
+    const engineUrl = ($('qrEngineUrl').value || window.location.origin).trim().replace(/\/+$/, '');
+    const navUrl = ($('qrNavUrl').value || '').trim().replace(/\/+$/, '');
+    const params = new URLSearchParams();
+    params.set('v', '1');
+    if (engineUrl) params.set('engine', engineUrl);
+    if (navUrl) params.set('navidrome', navUrl);
+    params.set('discovery', '1');
+    return `taktis://connect?${params.toString()}`;
+  }
+
+  function updateQrPreview() {
+    const uri = buildQuickConnectUri();
+    $('qrPayloadPreview').textContent = uri;
+    const container = $('qrContainer');
+    try {
+      container.innerHTML = window.TaktisQR.renderSvg(uri, { quietZone: 3, fg: '#0B0D12', bg: '#FFFFFF' });
+    } catch (err) {
+      container.innerHTML = `<div style="color:#111;font-size:12px;text-align:center;padding:8px;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function setStatusBanner(id, type, message) {
+    const el = $(id);
+    el.className = `status-banner ${type}`;
+    el.textContent = message;
+    el.classList.remove('hidden');
+  }
+
+  let formInitialized = false;
+
+  function renderOverview(data, fillInputs) {
+    lastOverviewData = data;
+
+    // Topbar
+    $('pillPort').textContent = t('topbar.port', { port: data.system.port });
+    $('pillUptime').textContent = t('topbar.uptime', { uptime: formatUptime(data.system.uptime) });
+
+    // Indexing
+    const idx = data.indexing || {};
+    $('statTracks').textContent = Number(idx.nasTracksIndexed || 0).toLocaleString();
+    $('statArtists').textContent = Number(idx.nasArtistsIndexed || 0).toLocaleString();
+    $('statPassports').textContent = Number(idx.passportsIndexed || 0).toLocaleString();
+    $('statDeepLabel').textContent = t('server.deepLabel', {
+      done: idx.passportsDeepEnriched || 0,
+      total: idx.nasTracksIndexed || 0,
+      pct: idx.percentComplete || 0,
+    });
+    $('statLastSync').textContent = t('server.lastSync', { date: formatDate(idx.lastSync) });
+    $('deepProgressBar').style.width = `${Math.min(100, Number(idx.percentComplete || 0))}%`;
+    const syncPill = $('pillSyncState');
+    syncPill.textContent = idx.isSyncing ? t('server.scanning') : t('server.ready');
+    syncPill.className = `pill ${idx.isSyncing ? 'warn' : 'ok'}`;
+
+    // Config forms (populate on first load or explicit save)
+    const cfg = data.config || {};
+    if (fillInputs || !formInitialized) {
+      formInitialized = true;
+      $('cfgNavUrl').value = cfg.navidromeUrl || '';
+      $('cfgSubUser').value = cfg.subsonicUser || '';
+      $('cfgLbUser').value = cfg.listenbrainzUser || '';
+      $('cfgLfmUser').value = cfg.lastfmUser || '';
+
+      if (!$('qrEngineUrl').value) {
+        $('qrEngineUrl').value = window.location.origin;
+      }
+      if (!$('qrNavUrl').value && cfg.navidromeUrl && !cfg.navidromeUrl.includes('host.docker.internal') && !cfg.navidromeUrl.includes('localhost')) {
+        $('qrNavUrl').value = cfg.navidromeUrl;
+      }
+      updateQrPreview();
+    }
+    $('badgeSubPass').textContent = cfg.hasSubsonicPass ? t('common.setF') : '';
+    $('badgeLbToken').textContent = cfg.hasListenbrainzToken ? t('common.setM') : '';
+    $('badgeLfmKey').textContent = cfg.hasLastfmApiKey ? t('common.setF') : '';
+
+    // Per-user External Discovery overrides
+    const ovUsers = Array.isArray(cfg.discoveryUsers) ? cfg.discoveryUsers : [];
+    $('discoveryUsersList').innerHTML = ovUsers.length
+      ? ovUsers.map((u) => `
+        <div class="list-item">
+          <div>
+            <strong>${escapeHtml(u.username)}</strong>
+            <small>LB: ${escapeHtml(u.listenbrainzUser || '—')}${u.hasListenbrainzToken ? ' • token' : ''} | LFM: ${escapeHtml(u.lastfmUser || '—')}${u.hasLastfmApiKey ? ' • key' : ''}</small>
+          </div>
+          <button type="button" class="btn-danger" style="padding:4px 10px;font-size:11.5px;" data-del-discovery-user="${escapeHtml(u.username)}">${escapeHtml(t('discovery.ovRemove'))}</button>
+        </div>`).join('')
+      : `<div class="list-item"><span style="color:var(--muted);">${escapeHtml(t('discovery.ovEmpty'))}</span></div>`;
+
+    // Admin password mode
+    const envManaged = Boolean(cfg.envAdminManaged);
+    $('pillAdminAuthMode').textContent = envManaged ? t('adminPass.modeEnv') : t('adminPass.modeLocal');
+    $('pillAdminAuthMode').className = `pill ${envManaged ? 'warn' : 'ok'}`;
+    $('adminEnvNotice').classList.toggle('hidden', !envManaged);
+    $('changePasswordForm').classList.toggle('hidden', envManaged);
+
+    // Weekly Discovery
+    const wd = data.weeklyDiscovery || {};
+    $('pillWeeklyCount').textContent = t('discovery.playlistsCount', { count: wd.playlistCount || 0 });
+    $('weeklyLastUpdate').textContent = t('discovery.lastUpdate', { date: formatDate(wd.updatedAt) });
+    const lb = wd.providers?.listenbrainz || {};
+    const lfm = wd.providers?.lastfm || {};
+    const lbPill = $('pillLbStatus');
+    lbPill.textContent = lb.configured
+      ? lb.error ? t('discovery.lbErr', { err: lb.error }) : t('discovery.lbOk', { count: lb.count || 0 })
+      : t('discovery.lbOff');
+    lbPill.className = `pill ${lb.configured ? (lb.error ? 'err' : 'ok') : ''}`;
+
+    const lfmPill = $('pillLfmStatus');
+    lfmPill.textContent = lfm.configured
+      ? lfm.error ? t('discovery.lfmErr', { err: lfm.error }) : t('discovery.lfmOk', { count: lfm.count || 0 })
+      : t('discovery.lfmOff');
+    lfmPill.className = `pill ${lfm.configured ? (lfm.error ? 'err' : 'ok') : ''}`;
+
+    // Cache
+    const cache = data.cache || {};
+    $('statCacheEntries').textContent = Number(cache.entriesCount || 0).toLocaleString();
+    $('statCacheSize').textContent = formatBytesMb(cache.totalBytes || 0);
+    $('statCacheMax').textContent = t('cache.maxOf', { max: formatBytesMb(cache.maxBytes || 4 * 1024 * 1024 * 1024) });
+
+    // Connect & Jam
+    const devices = data.connect?.devices || [];
+    const rooms = data.connect?.jamRooms || [];
+    $('statConnectCount').textContent = String(devices.length);
+    $('statJamCount').textContent = String(rooms.length);
+
+    $('connectDevicesList').innerHTML = devices.length
+      ? devices.map((d) => `
+        <div class="list-item">
+          <div>
+            <strong>${escapeHtml(d.deviceName)}</strong> <span class="pill" style="padding:2px 7px;font-size:10.5px;">${escapeHtml(d.deviceType)}</span>
+            <small>${d.currentTrack ? escapeHtml(d.currentTrack) : escapeHtml(t('cache.paused'))}</small>
+          </div>
+          <span class="pill ${d.isPlaying ? 'ok' : ''}">${escapeHtml(d.isPlaying ? t('cache.playing') : t('cache.online'))}</span>
+        </div>`).join('')
+      : `<div class="list-item"><span style="color:var(--muted);">${escapeHtml(t('cache.noDevices'))}</span></div>`;
+
+    $('jamRoomsList').innerHTML = rooms.length
+      ? rooms.map((r) => `
+        <div class="list-item">
+          <div>
+            <strong>${escapeHtml(t('cache.roomLabel', { code: r.code }))}</strong>
+            <small>${escapeHtml(t('cache.roomMeta', { host: r.hostName, guests: Number(r.guestsCount || 0) }))}</small>
+          </div>
+          <span class="pill ok">${escapeHtml(t('cache.active'))}</span>
+        </div>`).join('')
+      : `<div class="list-item"><span style="color:var(--muted);">${escapeHtml(t('cache.noRooms'))}</span></div>`;
+
+    // Logs
+    const logs = data.logs || [];
+    $('pillLogCount').textContent = t('logs.linesCount', { count: logs.length });
+    const logsBox = $('logsBox');
+    logsBox.innerHTML = logs.length
+      ? logs.map((l) => {
+          const ts = l.ts ? l.ts.slice(11, 19) : '';
+          const cls = l.level === 'error' ? 'log-error' : l.level === 'warn' ? 'log-warn' : 'log-info';
+          return `<div class="log-line ${cls}"><span class="log-ts">[${escapeHtml(ts)}]</span>${escapeHtml(l.msg)}</div>`;
+        }).join('')
+      : `<div class="log-line log-info">${escapeHtml(t('logs.empty'))}</div>`;
+    logsBox.scrollTop = logsBox.scrollHeight;
+  }
+
+  async function loadOverview(fillInputs) {
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/overview', { method: 'GET' });
+      if (!ok || !data.ok) return;
+      renderOverview(data, fillInputs);
+    } catch (err) {
+      console.warn('Overview refresh failed:', err);
+    }
+  }
+
+  // Auth form submit
+  $('authForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pwd = $('authPassword').value;
+    const errEl = $('authError');
+    errEl.classList.add('hidden');
+
+    if (isFirstTimeSetup) {
+      const confirmPwd = $('authPasswordConfirm').value;
+      if (pwd.trim().length < 8) {
+        errEl.textContent = t('auth.pwdMinLen');
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (pwd !== confirmPwd) {
+        errEl.textContent = t('auth.pwdMismatch');
+        errEl.classList.remove('hidden');
+        return;
+      }
+    }
+
+    const endpoint = isFirstTimeSetup ? '/api/admin/auth/setup' : '/api/admin/auth/login';
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pwd }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.token) {
+        errEl.textContent = data.error || t('auth.failed');
+        errEl.classList.remove('hidden');
+        return;
+      }
+      authToken = data.token;
+      sessionStorage.setItem(TOKEN_KEY, authToken);
+      $('authPassword').value = '';
+      $('authPasswordConfirm').value = '';
+      showDashboard();
+    } catch (err) {
+      errEl.textContent = err.message || t('auth.networkErr');
+      errEl.classList.remove('hidden');
+    }
+  });
+
+  // Save Subsonic config
+  $('subsonicForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('btnSaveSubsonic');
+    btn.disabled = true;
+    try {
+      const payload = {
+        navidromeUrl: $('cfgNavUrl').value.trim(),
+        subsonicUser: $('cfgSubUser').value.trim(),
+      };
+      const pass = $('cfgSubPass').value;
+      if (pass) payload.subsonicPass = pass;
+      const { ok, data } = await apiFetch('/api/dashboard/config', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (!ok || !data.ok) {
+        setStatusBanner('subsonicStatus', 'err', data.error || t('common.saveErr'));
+      } else {
+        $('cfgSubPass').value = '';
+        setStatusBanner('subsonicStatus', 'ok', t('server.savedBanner'));
+        showToast(t('server.savedToast'));
+        await loadOverview(true);
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Test Subsonic connection
+  $('btnTestSubsonic').addEventListener('click', async () => {
+    const btn = $('btnTestSubsonic');
+    btn.disabled = true;
+    setStatusBanner('subsonicStatus', '', t('server.testing'));
+    try {
+      const { data } = await apiFetch('/api/dashboard/test-subsonic', {
+        method: 'POST',
+        body: JSON.stringify({
+          navidromeUrl: $('cfgNavUrl').value.trim(),
+          subsonicUser: $('cfgSubUser').value.trim(),
+          subsonicPass: $('cfgSubPass').value,
+        }),
+      });
+      if (data.ok) {
+        setStatusBanner(
+          'subsonicStatus',
+          'ok',
+          t('server.testOk', { type: data.type || 'Subsonic', ver: data.serverVersion || 'ok', ms: data.latencyMs })
+        );
+      } else {
+        setStatusBanner('subsonicStatus', 'err', t('server.testFail', { err: data.error || 'error' }));
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Manual scan
+  $('btnManualScan').addEventListener('click', async () => {
+    const btn = $('btnManualScan');
+    btn.disabled = true;
+    setStatusBanner('subsonicStatus', '', t('server.scanRunning'));
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/scan', { method: 'POST', body: '{}' });
+      if (ok && data.ok) {
+        setStatusBanner(
+          'subsonicStatus',
+          'ok',
+          t('server.scanOk', {
+            tracks: data.nasTracksIndexed,
+            artists: data.nasArtistsIndexed,
+            passports: data.passportsIndexed,
+          })
+        );
+        showToast(t('server.scanToast'));
+        await loadOverview(false);
+      } else {
+        setStatusBanner('subsonicStatus', 'err', data.error || t('server.scanErr'));
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Save External Discovery config
+  $('discoveryForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('btnSaveDiscovery');
+    btn.disabled = true;
+    try {
+      const payload = {
+        listenbrainzUser: $('cfgLbUser').value.trim(),
+        lastfmUser: $('cfgLfmUser').value.trim(),
+      };
+      const lbTok = $('cfgLbToken').value.trim();
+      const lfmKey = $('cfgLfmKey').value.trim();
+      if (lbTok) payload.listenbrainzToken = lbTok;
+      if (lfmKey) payload.lastfmApiKey = lfmKey;
+
+      const { ok, data } = await apiFetch('/api/dashboard/config', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (!ok || !data.ok) {
+        setStatusBanner('discoveryStatus', 'err', data.error || t('common.saveErr'));
+      } else {
+        $('cfgLbToken').value = '';
+        $('cfgLfmKey').value = '';
+        setStatusBanner('discoveryStatus', 'ok', t('discovery.savedBanner'));
+        await apiFetch('/api/dashboard/discovery/refresh', { method: 'POST', body: '{}' });
+        showToast(t('discovery.savedToast'));
+        await loadOverview(true);
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Save / Delete Per-User Discovery Overrides
+  $('discoveryUserForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = $('cfgOvNavUser').value.trim();
+    if (!username) {
+      setStatusBanner('discoveryUserStatus', 'err', t('discovery.ovUserRequired'));
+      return;
+    }
+    const btn = $('btnSaveDiscoveryUser');
+    btn.disabled = true;
+    try {
+      const payload = {
+        username,
+        listenbrainzUser: $('cfgOvLbUser').value.trim(),
+        lastfmUser: $('cfgOvLfmUser').value.trim(),
+      };
+      const lbTok = $('cfgOvLbToken').value.trim();
+      const lfmKey = $('cfgOvLfmKey').value.trim();
+      if (lbTok) payload.listenbrainzToken = lbTok;
+      if (lfmKey) payload.lastfmApiKey = lfmKey;
+
+      const { ok, data } = await apiFetch('/api/dashboard/discovery/users', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (!ok || !data.ok) {
+        setStatusBanner('discoveryUserStatus', 'err', data.error || t('common.saveErr'));
+      } else {
+        $('cfgOvNavUser').value = '';
+        $('cfgOvLbUser').value = '';
+        $('cfgOvLbToken').value = '';
+        $('cfgOvLfmUser').value = '';
+        $('cfgOvLfmKey').value = '';
+        setStatusBanner('discoveryUserStatus', 'ok', t('discovery.ovSaved', { user: username }));
+        await loadOverview(true);
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('discoveryUsersList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-del-discovery-user]');
+    if (!btn) return;
+    const username = btn.getAttribute('data-del-discovery-user');
+    if (!username) return;
+    btn.disabled = true;
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/discovery/users', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete', username }),
+      });
+      if (ok && data.ok) {
+        setStatusBanner('discoveryUserStatus', 'ok', t('discovery.ovRemoved', { user: username }));
+        await loadOverview(true);
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Refresh Weekly Discovery
+  $('btnRefreshWeekly').addEventListener('click', async () => {
+    const btn = $('btnRefreshWeekly');
+    btn.disabled = true;
+    setStatusBanner('discoveryStatus', '', t('discovery.refreshing'));
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/discovery/refresh', {
+        method: 'POST',
+        body: '{}',
+      });
+      if (ok && data.ok) {
+        setStatusBanner(
+          'discoveryStatus',
+          'ok',
+          t('discovery.refreshedBanner', { count: data.playlistCount })
+        );
+        showToast(t('discovery.refreshedToast'));
+        await loadOverview(false);
+      } else {
+        setStatusBanner('discoveryStatus', 'err', data.error || t('discovery.refreshErr'));
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Change Dashboard Admin Password
+  $('changePasswordForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const currentPassword = $('cfgCurrAdminPass').value;
+    const newPassword = $('cfgNewAdminPass').value.trim();
+    const confirmPassword = $('cfgConfirmAdminPass').value.trim();
+
+    if (!currentPassword) {
+      setStatusBanner('adminPassStatus', 'err', t('adminPass.currRequired'));
+      return;
+    }
+    if (newPassword.length < 8) {
+      setStatusBanner('adminPassStatus', 'err', t('auth.pwdMinLen'));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setStatusBanner('adminPassStatus', 'err', t('auth.pwdMismatch'));
+      return;
+    }
+
+    const btn = $('btnChangeAdminPass');
+    btn.disabled = true;
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (!ok || !data.ok) {
+        setStatusBanner('adminPassStatus', 'err', data.error || t('common.saveErr'));
+      } else {
+        if (data.token) {
+          authToken = data.token;
+          sessionStorage.setItem(TOKEN_KEY, authToken);
+        }
+        $('cfgCurrAdminPass').value = '';
+        $('cfgNewAdminPass').value = '';
+        $('cfgConfirmAdminPass').value = '';
+        setStatusBanner('adminPassStatus', 'ok', t('adminPass.savedBanner'));
+        showToast(t('adminPass.savedToast'));
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Clear Cache
+  $('btnClearCache').addEventListener('click', async () => {
+    const btn = $('btnClearCache');
+    btn.disabled = true;
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/cache/clear', { method: 'POST', body: '{}' });
+      if (ok && data.ok) {
+        showToast(t('cache.clearedToast', { count: data.removedEntries }));
+        await loadOverview(false);
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Quick Connect QR inputs & copy
+  $('qrEngineUrl').addEventListener('input', updateQrPreview);
+  $('qrNavUrl').addEventListener('input', updateQrPreview);
+  $('btnCopyQuickLink').addEventListener('click', async () => {
+    const uri = buildQuickConnectUri();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(uri);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = uri;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      showToast(t('qr.copiedToast'));
+    } catch {
+      showToast(t('qr.copyFallback'));
+    }
+  });
+
+  $('btnRefreshAll').addEventListener('click', () => loadOverview(false));
+  $('btnLogout').addEventListener('click', () => {
+    authToken = '';
+    sessionStorage.removeItem(TOKEN_KEY);
+    showAuthGate(false);
+  });
+
+  // Bootstrap auth status
+  async function init() {
+    applyTranslations();
+    try {
+      const headers = {};
+      if (authToken) headers['X-Taktis-Token'] = authToken;
+      const res = await fetch('/api/admin/auth/status', { headers });
+      const st = await res.json();
+      if (st.needsSetup || !st.hasAdminSecret) {
+        showAuthGate(true);
+      } else if (st.authenticated) {
+        showDashboard();
+      } else {
+        showAuthGate(false);
+      }
+    } catch {
+      showAuthGate(false, t('auth.unreachable'));
+    }
+  }
+
+  init();
+})();
