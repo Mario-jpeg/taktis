@@ -65,7 +65,14 @@ Taktis cleanly separates manual additions from automatic recommendations:
 3. **Queue (Center Chevron `⌃⌃` + count badge):** Opens the queue drawer with drag-and-drop reordering and *Save as playlist*.
 4. **Regenerate Queue (Refresh Icon 🔄):** Rebuilds the Infinite Queue on the fly from the current track.
 5. **Equalizer & DSP (Sliders):** Opens the 10-band Hardware Equalizer, Pre-Amp, L/R Balance, Mono Downmix, and presets.
-6. **Lyrics Pill (bottom):** Opens synchronized LRC lyrics (from LRCLIB or NAS) with smooth auto-scroll and time-offset adjustment.
+6. **Lyrics Pill (bottom):** Opens synchronized LRC lyrics (from LRCLIB or NAS) with smooth auto-scroll, **tap-to-seek** (tap any line to jump there), and time-offset adjustment.
+
+### Android Auto (Sideloaded APK Setup)
+Because Taktis is distributed as a signed APK from GitHub Releases / Obtainium (outside the Google Play Store), Android Auto hides it by default until you enable sideloaded apps:
+1. On your Android phone, open **Settings → Connected devices → Connection preferences → Android Auto** (or search *Android Auto* in Settings).
+2. Scroll to the bottom and tap **Version** 10 times until Developer Mode is enabled.
+3. Tap the `⋮` menu in the top-right → **Developer settings** → enable **Unknown sources**.
+4. Reconnect to your car: Taktis will appear in the Android Auto launcher with full library browsing (Recent, Favorites, Playlists, Local) and steering-wheel controls.
 
 ---
 
