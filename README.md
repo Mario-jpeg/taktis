@@ -33,7 +33,7 @@
 Taktis is built for listeners who own their music library and want **audiophile-grade playback**, **zero telemetry**, and **intelligent, coherent queues** without giving up convenience:
 
 - **Hi-Fi Audio & Native Kotlin DSP:** Built on AndroidX Media3 (`ExoPlayer` + `MediaLibraryService`) with gapless playback, **10-band Equalizer** (`DynamicsProcessing` with legacy fallback), **Pre-Amp (`-12 dB` to `+12 dB`)**, **ReplayGain 2.0**, **L/R Stereo Balance**, **Mono Downmix**, configurable **Crossfade (`0–10s`)**, anti-click **Micro-Fade (`Off / 80 / 120 / 150 ms`)**, playback speed (`0.2x–4.0x`), and full **Android Auto** support.
-- **3D Infinite Queue (`taktis-engine` 3.0):** Pure Node.js 20 microservice (zero npm dependencies) powered by a **175-micro-genre 3D Atlas**, multiplicative veto scoring, *Bridge & Drift* transitions, and anti-repeat protection.
+- **3D Infinite Queue (`taktis-engine` 3.0):** Pure Node.js 20 microservice (zero npm dependencies) powered by a **175-micro-genre 3D Atlas**, multiplicative veto scoring, *Bridge & Drift* transitions, and anti-repeat protection. *No heavy GPU or waveform audio scanning required:* it builds per-track passports from ID3 tags, MusicBrainz, Last.fm, and Deezer metadata with Era & Language guards, generating queues in milliseconds on any NAS or Raspberry Pi.
 - **Discovery Modes:** Rediscover forgotten tracks inside your own NAS library, enjoy **Weekly Discovery** playlists (ListenBrainz / Last.fm), and let the Infinite Queue blend your library with curated discovery slots.
 - **Connect, Jam & LAN P2P v2:**
   - **With NAS / Engine:** Full-App Mirror remote control, physical volume sync, **Taktis Jam** with 3-ping NTP `Auto-Sync`, 1-click Host EQ copy, and consent-based playlist sharing.
@@ -44,6 +44,7 @@ Taktis is built for listeners who own their music library and want **audiophile-
 - **Controlled Audio & Art Cache:** Native Media3 `SimpleCache` with configurable cap (`256 MB`, `512 MB`, `1 GB`, `2 GB`), automatic cleanup, and **Offline Smart-Sync** over Wi-Fi.
 - **Docker Web Player & Engine Dashboard:** Run `taktis-web` (`8088`) and `taktis-engine` (`4536`) with persistent Docker volumes (`taktis_engine_state`) and a built-in Engine Web Dashboard featuring **Quick Connect QR codes**.
 - **Automatic Multi-Language (7 Languages):** English, Italian, Spanish, German, Chinese, Japanese, and Russian with CLDR plural rules.
+- **Platform Support:** Currently **Android (7+)**, **Android Auto**, and **Docker Web** (`taktis-web`). An **iOS / CarPlay** port is not available yet (considered for a future phase after Android & Web stabilization).
 
 ---
 

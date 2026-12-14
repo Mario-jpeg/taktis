@@ -32,7 +32,7 @@
 Taktis nasce per chi possiede la propria libreria musicale e desidera **qualità audio Hi-Fi**, **zero telemetria** e **code intelligenti e coerenti** senza rinunciare alla comodità:
 
 - **Audio Hi-Fi & DSP Nativo Kotlin:** Basato su AndroidX Media3 (`ExoPlayer` + `MediaLibraryService`) con riproduzione gapless, **Equalizzatore a 10 bande** (`DynamicsProcessing` con fallback legacy automatico), **Pre-Amp (`-12 dB` / `+12 dB`)**, **ReplayGain 2.0**, **Bilanciamento L/R**, **Modalità Mono**, **Crossfade (`0–10s`)**, **Micro-Fade anti-click (`Off / 80 / 120 / 150 ms`)**, velocità (`0.2x–4.0x`) e supporto completo **Android Auto**.
-- **Coda Infinita 3D (`taktis-engine` 3.0):** Microservizio Node.js 20 puro (zero dipendenze npm) basato su un **Atlante 3D di 175 micro-generi**, formula di scoring moltiplicativo, transizioni *Bridge & Drift* e registro anti-ripetizione.
+- **Coda Infinita 3D (`taktis-engine` 3.0):** Microservizio Node.js 20 puro (zero dipendenze npm) basato su un **Atlante 3D di 175 micro-generi**, formula di scoring moltiplicativo, transizioni *Bridge & Drift* e registro anti-ripetizione. *Nessuna scansione audio/GPU pesante:* costruisce passaporti per singola traccia da tag ID3, MusicBrainz, Last.fm e Deezer con guardie su Era e Lingua, girando in millisecondi su qualsiasi NAS o Raspberry Pi.
 - **Modalità Scoperte:** Riscopri i brani meno ascoltati della tua libreria NAS, esplora le **Scoperte Settimanali** (ListenBrainz / Last.fm) e lascia che la Coda Infinita integri brani di scoperta coerenti con ciò che stai ascoltando.
 - **Jam & Controllo Dispositivi (con NAS o senza NAS):**
   - **Con NAS / Engine:** Telecomando *Full-App Mirror* con sincronizzazione tasti volume fisici, **Taktis Jam** con calibrazione NTP `Auto-Sync` a 3 ping, copia EQ dell'Host in 1 tap e condivisione playlist su consenso.
@@ -43,6 +43,7 @@ Taktis nasce per chi possiede la propria libreria musicale e desidera **qualità
 - **Cache Controllata Audio & Copertine:** `SimpleCache` nativa Media3 con limite configurabile (`256 MB`, `512 MB`, `1 GB`, `2 GB`), pulizia automatica e **Smart-Sync Offline** su Wi-Fi.
 - **Web Player Docker & Dashboard Engine:** Stack Docker con `taktis-web` (`8088`) e `taktis-engine` (`4536`) con volume persistente (`taktis_engine_state`) e Dashboard Web integrata con **QR Code di connessione rapida**.
 - **Multilingua Automatico (7 Lingue):** Italiano, Inglese, Spagnolo, Tedesco, Cinese, Giapponese e Russo con gestione plurali CLDR.
+- **Piattaforme Supportate:** Attualmente **Android (7+)**, **Android Auto** e **Web Docker** (`taktis-web`). Un eventuale porting **iOS / CarPlay** non è ancora disponibile (valutato per una fase futura dopo il consolidamento di Android e Web).
 
 ---
 
