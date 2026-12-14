@@ -97,6 +97,7 @@ Per le guide dettagliate su **CasaOS**, **ZimaOS**, **Portainer**, **Unraid**, *
 
 ## Supporto, Community & Licenza
 
+- **Community Discord (Supporto, Bug & Idee):** [Entra nel Discord di Taktis](https://discord.gg/u92VrPhbQ) (`discord.gg/u92VrPhbQ`) — supporto rapido su Docker/Android, segnalazione bug e nuove proposte.
 - **Instagram (Video, Guide & Aggiornamenti):** [@taktis.audio](https://www.instagram.com/taktis.audio/) — video dimostrativi sul funzionamento dell'app, novità e aggiornamenti.
 - **Email di Supporto & Segnalazioni:** [Taktis.audio@gmail.com](mailto:Taktis.audio@gmail.com) *(destinazione predefinita per l'invio diagnostica dall'app; vedi [04 — Diagnostica & Log](04-troubleshooting-and-logs.md) per esportare `taktis_diagnostics.log`)*.
 - **Segnalazioni, Feedback & Idee:** Il tuo feedback è fondamentale per migliorare Taktis! Se trovi un bug, hai un suggerimento o vuoi proporre nuove funzioni, apri una segnalazione con i [GitHub Issue Templates](../.github/ISSUE_TEMPLATE/) (allega `taktis_diagnostics.log` in caso di bug) oppure scrivi a [Taktis.audio@gmail.com](mailto:Taktis.audio@gmail.com).

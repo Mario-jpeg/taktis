@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/Web-Expo%20Web%20%2B%20Nginx-009639?style=flat-square&logo=nginx&logoColor=white" alt="Web" />
   <img src="https://img.shields.io/badge/Docker-taktis--engine%20%2B%20taktis--web-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square" alt="License: Apache 2.0" />
+  <a href="https://discord.gg/u92VrPhbQ"><img src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Join Taktis Discord" /></a>
   <a href="https://ko-fi.com/taktis"><img src="https://img.shields.io/badge/Ko--fi-Support%20Taktis-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white" alt="Support Taktis on Ko-fi" /></a>
 </p>
 
@@ -125,6 +126,7 @@ For platform-specific guides (**CasaOS**, **ZimaOS**, **Portainer**, **Unraid**,
 
 ## Community, Support & License
 
+- **Discord Community (Support, Bugs & Ideas):** [Join the Taktis Discord](https://discord.gg/u92VrPhbQ) (`discord.gg/u92VrPhbQ`) — chat with other self-hosters, report Android/Docker bugs quickly, and suggest features.
 - **Instagram (Demos, Guides & Updates):** [@taktis.audio](https://www.instagram.com/taktis.audio/) — follow for feature walkthroughs, app usage videos, and release announcements.
 - **Support & Bug Reports Email:** [Taktis.audio@gmail.com](mailto:Taktis.audio@gmail.com) *(default destination for in-app diagnostics reports; see [04 — Troubleshooting & Logs](docs/04-troubleshooting-and-logs.md) for how to export `taktis_diagnostics.log`)*.
 - **Issues, Feedback & Feature Requests:** Your feedback helps make Taktis better! If you spot a bug, have an idea, or want to suggest UI/UX improvements, please open an issue using our [GitHub Issue Templates](.github/ISSUE_TEMPLATE/) (attach `taktis_diagnostics.log` for bugs) or write directly to [Taktis.audio@gmail.com](mailto:Taktis.audio@gmail.com).
