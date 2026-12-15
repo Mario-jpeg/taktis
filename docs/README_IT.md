@@ -29,7 +29,7 @@
 
 ## Perché Taktis?
 
-Taktis nasce per chi possiede la propria libreria musicale e desidera **qualità audio Hi-Fi**, **zero telemetria** e **code intelligenti e coerenti** senza rinunciare alla comodità:
+Nato come progetto personale sviluppato in autonomia per la mia libreria Navidrome e condiviso con la community self-hosted, Taktis è pensato per chi possiede la propria musica e desidera **qualità audio Hi-Fi**, **zero telemetria** e **code intelligenti e coerenti** senza rinunciare alla comodità:
 
 - **Audio Hi-Fi & DSP Nativo Kotlin:** Basato su AndroidX Media3 (`ExoPlayer` + `MediaLibraryService`) con riproduzione gapless, **Equalizzatore a 10 bande** (`DynamicsProcessing` con fallback legacy automatico), **Pre-Amp (`-12 dB` / `+12 dB`)**, **ReplayGain 2.0**, **Bilanciamento L/R**, **Modalità Mono**, **Crossfade (`0–10s`)**, **Micro-Fade anti-click (`Off / 80 / 120 / 150 ms`)**, velocità (`0.2x–4.0x`), **Testi Sincronizzati LRC** (NAS + LRCLIB con tap-to-seek) e supporto completo **Android Auto**.
 - **Coda Infinita 3D (`taktis-engine` 3.0):** Microservizio Node.js 20 puro (zero dipendenze npm) basato su un **Atlante 3D di 175 micro-generi**, formula di scoring moltiplicativo, transizioni *Bridge & Drift* e registro anti-ripetizione. *Nessuna scansione audio/GPU pesante:* costruisce passaporti per singola traccia in background da tag ID3, MusicBrainz, Last.fm e Deezer **senza mai modificare i tuoi file audio**, girando in millisecondi su qualsiasi NAS o Raspberry Pi. Lo scrobbling passa nativamente dal tuo server Navidrome/Jellyfin (compatibile con Last.fm, ListenBrainz, Maloja o Multi-Scrobbler).
