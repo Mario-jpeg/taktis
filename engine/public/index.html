@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Taktis Engine 3.0 — Dashboard</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/dashboard/styles.css">
 </head>
 <body>
@@ -12,7 +13,7 @@
     <div class="auth-card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
         <div class="brand-row">
-          <div class="brand-icon">T</div>
+          <img src="/logo.png" class="brand-logo" alt="Taktis">
           <div>
             <h1 class="brand-title">Taktis Engine 3.0</h1>
             <p class="brand-sub" id="authSubtitle">Dashboard Admin Login</p>
@@ -47,7 +48,7 @@
   <div id="dashView" class="shell hidden">
     <header class="topbar">
       <div class="brand-row" style="margin:0;">
-        <div class="brand-icon">T</div>
+        <img src="/logo.png" class="brand-logo" alt="Taktis">
         <div>
           <h1 class="brand-title">Taktis Engine 3.0</h1>
           <p class="brand-sub" data-i18n="topbar.subtitle">Web Dashboard • Configuration, External Discovery &amp; System</p>
@@ -68,9 +69,19 @@
       </div>
     </header>
 
+    <nav class="tab-pills" id="dashTabs" aria-label="Sections">
+      <button type="button" class="tab-pill active" data-tab="all" data-i18n="tabs.all">All</button>
+      <button type="button" class="tab-pill" data-tab="server" data-i18n="tabs.server">Server &amp; Index</button>
+      <button type="button" class="tab-pill" data-tab="health" data-i18n="tabs.health">Metadata Health</button>
+      <button type="button" class="tab-pill" data-tab="dossiers" data-i18n="tabs.dossiers">User Dossiers</button>
+      <button type="button" class="tab-pill" data-tab="discovery" data-i18n="tabs.discovery">Discovery &amp; Upgrades</button>
+      <button type="button" class="tab-pill" data-tab="connect" data-i18n="tabs.connect">Connect &amp; QR</button>
+      <button type="button" class="tab-pill" data-tab="system" data-i18n="tabs.system">Cache &amp; Logs</button>
+    </nav>
+
     <main class="grid">
       <!-- 1. Music Server & Indexing -->
-      <section class="card">
+      <section class="card" data-section="server">
         <div class="card-head">
           <div>
             <h2 class="card-title" data-i18n="server.title">Music Server &amp; Indexing</h2>
@@ -132,7 +143,7 @@
       </section>
 
       <!-- 2. External Discovery (Last.fm & ListenBrainz) -->
-      <section class="card">
+      <section class="card" data-section="discovery">
         <div class="card-head">
           <div>
             <h2 class="card-title" data-i18n="discovery.title">External Discovery (Last.fm &amp; ListenBrainz)</h2>
@@ -215,8 +226,45 @@
         </div>
       </section>
 
+      <!-- 2b. Optional Upgrades & Time Capsule -->
+      <section class="card" data-section="discovery">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="upgrades.title">Optional Upgrades &amp; Time Capsule</h2>
+            <p class="card-desc" data-i18n="upgrades.desc">100% optional AudioMuse-AI acoustic boost (leave empty to keep zero dependencies) and Time Capsule thresholds.</p>
+          </div>
+          <span class="pill" id="pillAudioMuseStatus">AudioMuse: Off</span>
+        </div>
+
+        <form id="upgradesForm" class="form-grid">
+          <div class="field">
+            <label for="cfgAudioMuseUrl" data-i18n="upgrades.amUrlLabel">AudioMuse-AI URL (optional)</label>
+            <input id="cfgAudioMuseUrl" type="url" placeholder="http://your-nas-ip:8000" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="cfgAudioMuseWeight" data-i18n="upgrades.amWeightLabel">Acoustic Bonus Weight (0.05 – 0.35)</label>
+            <input id="cfgAudioMuseWeight" type="number" min="0.05" max="0.35" step="0.05" value="0.15">
+          </div>
+          <div class="field">
+            <label for="cfgTcMinPlays" data-i18n="upgrades.tcPlaysLabel">Time Capsule: Min Plays</label>
+            <input id="cfgTcMinPlays" type="number" min="1" max="50" step="1" value="5">
+          </div>
+          <div class="field">
+            <label for="cfgTcMinDays" data-i18n="upgrades.tcDaysLabel">Time Capsule: Min Days Unplayed</label>
+            <input id="cfgTcMinDays" type="number" min="7" max="730" step="1" value="90">
+          </div>
+          <div class="field full">
+            <div class="btn-row">
+              <button type="submit" class="btn-primary" id="btnSaveUpgrades" data-i18n="upgrades.saveBtn">Save Engine Upgrades</button>
+              <button type="button" class="btn-secondary" id="btnTestAudioMuse" data-i18n="upgrades.testBtn">Test AudioMuse-AI</button>
+            </div>
+          </div>
+        </form>
+        <div id="upgradesStatus" class="status-banner hidden"></div>
+      </section>
+
       <!-- 3. Quick Connect App (QR Code) -->
-      <section class="card">
+      <section class="card" data-section="connect">
         <div class="card-head">
           <div>
             <h2 class="card-title" data-i18n="qr.title">Quick App Connect (QR Code)</h2>
@@ -244,7 +292,7 @@
       </section>
 
       <!-- 4. Discovery Cache & Connect / Jam -->
-      <section class="card">
+      <section class="card" data-section="connect">
         <div class="card-head">
           <div>
             <h2 class="card-title" data-i18n="cache.title">Discovery Cache &amp; Connect / Jam</h2>
@@ -287,8 +335,106 @@
         </div>
       </section>
 
+      <!-- 4b. Metadata Health (Read-Only NAS Audit + Local Engine Overrides) -->
+      <section class="card full-span" data-section="health">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="health.title">Metadata Health</h2>
+            <p class="card-desc" data-i18n="health.desc">Track-First passport audit. Suggests NAS tag fixes without ever modifying audio files, with 1-click re-enrich &amp; persistent Engine overrides.</p>
+          </div>
+          <span class="pill" id="pillHealthSchema">Schema v12</span>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-val" id="healthKpiComplete" style="color:var(--green);">0 (0%)</div>
+            <div class="stat-lbl" data-i18n="health.kpiComplete">Complete</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="healthKpiPartial" style="color:#f59e0b;">0 (0%)</div>
+            <div class="stat-lbl" data-i18n="health.kpiPartial">Partial (Artist Fallback)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="healthKpiNeeds" style="color:var(--accent);">0 (0%)</div>
+            <div class="stat-lbl" data-i18n="health.kpiNeeds">Needs Improvement</div>
+          </div>
+        </div>
+
+        <div class="health-toolbar">
+          <select id="healthFilterSelect" class="health-select">
+            <option value="all" data-i18n="health.filterAll">All tracks</option>
+            <option value="missing_genre" data-i18n="health.filterMissingGenre">Missing genre</option>
+            <option value="remaster_year_suspected" data-i18n="health.filterRemaster">Suspected Remaster year</option>
+            <option value="missing_bpm" data-i18n="health.filterMissingBpm">Missing BPM</option>
+            <option value="generic_tags_only" data-i18n="health.filterGeneric">Generic tags only</option>
+            <option value="artist_fallback_only" data-i18n="health.filterArtistFallback">Artist fallback only</option>
+            <option value="unparsed_title" data-i18n="health.filterUnparsed">Unparsed title</option>
+          </select>
+          <input id="healthSearchInput" type="search" data-i18n-placeholder="health.searchPlaceholder" placeholder="Filter by artist, title, genre...">
+          <button type="button" class="btn-secondary" id="btnRefreshHealth" data-i18n="health.refreshBtn">Refresh audit</button>
+        </div>
+
+        <div id="healthOverridePanel" class="override-panel hidden">
+          <div class="override-head">
+            <strong id="healthOverrideTrackLabel">Override</strong>
+            <button type="button" class="btn-secondary" id="btnCloseOverride" data-i18n="health.cancelBtn">Cancel</button>
+          </div>
+          <div class="row-2" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="field">
+              <label for="ovPrimaryGenre" data-i18n="health.ovGenre">Primary Genre (G1)</label>
+              <input id="ovPrimaryGenre" list="healthGenreDatalist" placeholder="e.g. nu-metal">
+              <datalist id="healthGenreDatalist"></datalist>
+            </div>
+            <div class="field">
+              <label for="ovOriginalYear" data-i18n="health.ovYear">Original Year</label>
+              <input id="ovOriginalYear" type="number" min="1900" max="2030" placeholder="e.g. 1982">
+            </div>
+            <div class="field">
+              <label for="ovScene" data-i18n="health.ovScene">Scene</label>
+              <select id="ovScene">
+                <option value="">—</option>
+                <option value="global">global</option>
+                <option value="italian">italian</option>
+                <option value="latin">latin</option>
+                <option value="french">french</option>
+                <option value="kpop">kpop</option>
+                <option value="jpop">jpop</option>
+                <option value="german">german</option>
+                <option value="nordic">nordic</option>
+                <option value="slavic">slavic</option>
+                <option value="turkish">turkish</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button type="button" class="btn-primary" id="btnSaveOverride" data-i18n="health.saveOverrideBtn">Save Engine Override</button>
+          </div>
+        </div>
+
+        <div class="list-box health-list" id="healthTrackList">
+          <div class="list-item"><span style="color:var(--muted);" data-i18n="health.loading">Loading metadata health...</span></div>
+        </div>
+      </section>
+
+      <!-- 4c. Navidrome Multi-User Dossiers -->
+      <section class="card full-span" data-section="dossiers">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" data-i18n="dossiers.title">Navidrome User Dossiers</h2>
+            <p class="card-desc" data-i18n="dossiers.desc">Strictly isolated per-user learning (0% cold-start → ±18% mature tie-breaker, never breaking 3D Macro-Family vetoes).</p>
+          </div>
+          <div class="btn-row" style="margin:0;">
+            <select id="dossierUserSelect" class="health-select"></select>
+            <button type="button" class="btn-secondary" id="btnRefreshDossiers" data-i18n="topbar.refresh">Refresh</button>
+          </div>
+        </div>
+        <div id="dossiersContainer" class="dossiers-grid">
+          <div class="list-item"><span style="color:var(--muted);" data-i18n="dossiers.empty">No active user dossiers yet.</span></div>
+        </div>
+      </section>
+
       <!-- 5. Dashboard Admin Password -->
-      <section class="card full-span">
+      <section class="card full-span" data-section="system">
         <div class="card-head">
           <div>
             <h2 class="card-title" data-i18n="adminPass.title">Dashboard Admin Password</h2>
@@ -324,7 +470,7 @@
       </section>
 
       <!-- 6. Essential Engine Logs -->
-      <section class="card full-span">
+      <section class="card full-span" data-section="system">
         <div class="card-head">
           <div>
             <h2 class="card-title" data-i18n="logs.title">Essential Engine Logs</h2>

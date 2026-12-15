@@ -82,7 +82,7 @@ function normalizeKeyText(str) {
 function cleanCreditPiece(raw) {
   return String(raw || '')
     .replace(/^[\s\-–—:,;()[\]]+|[\s\-–—:,;()[\]]+$/g, '')
-    .replace(/\b(?:lyrics?|official\s*(?:music\s*)?(?:video|audio)|audio|video|remix|edit|version)\b/gi, '')
+    .replace(/\b(?:lyrics?(?:\s*video)?|official\s*(?:music\s*)?(?:video|audio)|videoclip|video\s*clip|audio|video|remix|edit|version)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -186,10 +186,10 @@ function parseArtistCredits(artistStr = '', titleStr = '') {
   };
 }
 
-const VARIANT_PAREN_RE = /\s*[\(\[]\s*(?:(?:\d{4}\s*)?(?:digital\s*)?remaster(?:ed)?(?:\s*(?:\d{4}|version|edition|mix))?|(?:radio|single|album|extended|club|original|clean|explicit|deluxe|bonus|instrumental|acoustic|unplugged|stripped|demo|studio|spanish|english|italian|french|portuguese|spanglish|japanese|korean|german)\s*(?:edit|version|mix|track)?|acoustic|unplugged|stripped|live(?:\s+(?:at|in|from|on|@)\b[^)\]]*|\s+\d{4})?|official\s*(?:music\s*|lyric\s*)?(?:video|audio)|lyric(?:s|\s*video)?|visualizer|audio|hd|4k|hq|mono|stereo|(?:from\s+the\s+[^)\]]+)|(?:feat\.?|ft\.?|featuring|with|con)\s+[^)\]]+)\s*[\)\]]\s*/gi;
-const VARIANT_DASH_SUFFIX_RE = /\s*[-–—]\s*(?:(?:\d{4}\s*)?remaster(?:ed)?(?:\s*\d{4})?(?:\s*version)?|(?:radio|single|album|extended|club|original|spanish|english|italian|spanglish)\s*(?:edit|version|mix)|[a-z0-9\s]{1,28}\s+(?:original\s+extended|extended\s*(?:mix|version)|radio\s*edit|remix)|acoustic(?:\s*version)?|unplugged|stripped|live(?:\s+(?:at|in|from|on|@).*)?|(?:feat\.?|ft\.?|featuring|with)\s+.*)$/i;
+const VARIANT_PAREN_RE = /\s*[\(\[]\s*(?:(?:\d{4}\s*)?(?:digital\s*)?remaster(?:ed)?(?:\s*(?:\d{4}|version|edition|mix))?|(?:radio|single|album|extended|club|original|clean|explicit|deluxe|bonus|instrumental|acoustic|unplugged|stripped|demo|studio|spanish|english|italian|french|portuguese|spanglish|japanese|korean|german)\s*(?:edit|version|mix|track)?|acoustic|unplugged|stripped|live(?:\s+(?:at|in|from|on|@)\b[^)\]]*|\s+\d{4})?|(?:official\s*)?videoclip|video\s*clip|official\s*(?:music\s*|lyric\s*)?(?:video|audio)|lyric(?:s|\s*video)?|visualizer|audio|hd|4k|hq|mono|stereo|(?:from\s+the\s+[^)\]]+)|(?:feat\.?|ft\.?|featuring|with|con)\s+[^)\]]+)\s*[\)\]]\s*/gi;
+const VARIANT_DASH_SUFFIX_RE = /\s*[-–—]\s*(?:(?:\d{4}\s*)?remaster(?:ed)?(?:\s*\d{4})?(?:\s*version)?|(?:radio|single|album|extended|club|original|spanish|english|italian|spanglish)\s*(?:edit|version|mix)|[a-z0-9\s]{1,28}\s+(?:original\s+extended|extended\s*(?:mix|version)|radio\s*edit|remix)|acoustic(?:\s*version)?|unplugged|stripped|live(?:\s+(?:at|in|from|on|@).*)?|(?:official\s*)?videoclip|video\s*clip|official\s*(?:music\s*|lyric\s*)?(?:video|audio)|lyric\s*video|(?:feat\.?|ft\.?|featuring|with)\s+.*)$/i;
 const TRAILING_FEAT_RE = /\s+(?:feat\.?|ft\.?|featuring|with)\s+[^-–—()[\]]+$/i;
-const YT_REUPLOAD_TITLE_RE = /\((?:official\s*(?:music\s*|lyric\s*)?(?:video|audio)|lyrics?(?:\s*video)?|audio|visualizer)\)/i;
+const YT_REUPLOAD_TITLE_RE = /\((?:(?:official\s*)?videoclip|video\s*clip|official\s*(?:music\s*|lyric\s*)?(?:video|audio)|lyrics?(?:\s*video)?|audio|visualizer)\)/i;
 
 /**
  * Strip variant suffixes ((Remaster), (Radio Edit), (Acoustic Version), (Live ...), (feat. ...))

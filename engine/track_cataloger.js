@@ -24,6 +24,7 @@ const normalizer = require('./metadata_normalizer');
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const PASSPORTS_FILE = path.join(DATA_DIR, 'track_passports.json');
 const ARTIST_COUNTRY_FILE = path.join(DATA_DIR, 'artist_country_cache.json');
+const PASSPORT_OVERRIDES_FILE = path.join(DATA_DIR, 'passport_overrides.json');
 
 function atomicWriteJsonSync(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -33,6 +34,7 @@ function atomicWriteJsonSync(filePath, value) {
 }
 
 const ITALIAN_MARKERS = /\b(italian|italiano|italiana|cantautor|napoli|neapolitan|sanremo|itpop|musica italiana)\b/i;
+const ITALIAN_LEXICON_RE = /\b(citt[àa]|cos[ìi]|perch[ée]|pi[ùu]|amore|cuore|notte|senza|sempre|ancora|tutto|niente|vita|mondo|tempo|giorno|sogno|vento|cielo|terra|strada|occhi|canzone|figlio|stella|mare|luna|sole|pioggia|festa|parole|silenzio|anima|fuoco|sangue|donna|uomo|ragazza|ragazzo|bambino|estate|inverno|domani|ieri|adesso|insieme|lontano|vicino|dentro|fuori|sotto|sopra|quanto|quando|dove|come|cosa|chi|mio|mia|miei|tuo|tua|suo|sua|nostro|nostra|vostro|degli|delle|dello|della|nella|nello|sulla|sullo|dall['’]|dell['’]|nell['’]|sull['’]|un['’])\b/i;
 const SPANISH_LATIN_MARKERS = /\b(reggaeton|latin|latino|bachata|salsa|urbano|spanish|espanol|cumbia|flamenco|samba|bossa|mpb|musica latina|pop latino)\b/i;
 const NON_LATIN_COUNTRIES = new Set(['US', 'GB', 'UK', 'CA', 'AU', 'NZ', 'NO', 'SE', 'DK', 'FI', 'DE', 'FR', 'NL', 'BE', 'IT', 'IE', 'AT', 'CH', 'JP', 'KR', 'RU', 'PL']);
 const EXPLICIT_ROCK_METAL_RE = /\b(rock|metal|punk|grunge|hardcore|stoner|shoegaze|post-punk|britpop|emo|screamo|thrash|deathcore|metalcore|nu-metal)\b/i;
@@ -40,7 +42,50 @@ const CALM_BALLAD_GENRES = new Set(['acoustic-ballad', 'piano-ballad', 'ambient'
 const FAST_CLUB_GENRES = new Set(['dance-pop', 'eurobeat', 'edm-bigroom', 'hardstyle', 'techno', 'drum-and-bass', 'house', 'club-pop', 'hyperpop']);
 const PROTECTED_THEME_GENRES = new Set(['holiday', 'children-cartoon', 'comedy-music']);
 const POST_1998_GENRES = new Set(['reggaeton', 'latin-trap', 'trap', 'drill', 'dubstep', 'hyperpop', 'edm-bigroom', 'phonk', 'afrobeats']);
-const PASSPORT_SCHEMA_VERSION = 11;
+const PASSPORT_SCHEMA_VERSION = 13;
+const HIGH_IDENTITY_GENRES = new Set([
+  // Hip-Hop / Rap / Trap
+  'italian-hiphop', 'italian-trap', 'hip-hop-classic', 'hip-hop-modern', 'trap', 'drill',
+  'alt-hiphop', 'jazz-rap', 'emo-rap', 'boom-bap', 'rap-rock',
+  // Metal / Hardcore / Punk
+  'heavy-metal', 'thrash-metal', 'death-metal', 'black-metal', 'doom-metal', 'power-metal',
+  'symphonic-metal', 'nu-metal', 'alt-metal', 'metalcore', 'prog-metal', 'groove-metal',
+  'sludge-metal', 'industrial-metal', 'gothic-metal', 'melodic-death',
+  'punk-rock', 'hardcore-punk', 'post-hardcore', 'pop-punk',
+  // Electronic / Club
+  'techno', 'hard-techno', 'melodic-techno', 'house', 'french-house', 'deep-house',
+  'tech-house', 'electro-house', 'dubstep', 'drum-and-bass', 'trance', 'uk-garage',
+  'hyperpop', 'phonk', 'edm-bigroom',
+  // Jazz / Classical
+  'jazz', 'smooth-jazz', 'acid-jazz', 'nu-jazz', 'jazz-fusion', 'jazz-funk', 'latin-jazz',
+  'classical', 'modern-classical',
+]);
+const UMBRELLA_G1_GENRES = new Set([
+  'cantautorato', 'italian-pop', 'italian-indie', 'mainstream-pop', 'pop-rock',
+  'alt-rock', 'classic-rock', 'indie-pop', 'indie-rock', 'singer-songwriter',
+]);
+const REMASTER_EDITION_RE = /\b(remaster(?:ed)?|deluxe|anniversary|edition|reissue|expanded|collector'?s|anthology|greatest\s+hits|best\s+of|box\s+set|bonus\s+track|revisited)\b/i;
+const UNPARSED_TITLE_RE = /(?:^\s*\d{1,3}[\s._-]+\s*track\s*\d*\s*$|\.(?:mp3|flac|wav|m4a|ogg|opus|aac)\s*$|^\s*track\s*\d+\s*$|^\s*untitled\s*$|\(\s*official\s*(?:music\s*|lyric\s*)?(?:video|audio)\s*\)|\[\s*official\s*(?:video|audio)\s*\])/i;
+const JUNK_RAW_TAGS = new Set([
+  'seen live', 'favorites', 'favourite', 'favorite', 'favourites', 'love', 'loved', 'awesome',
+  'my favorite', 'my favorites', 'beautiful', 'cool', 'best', 'great', 'good', 'amazing',
+  'check out', 'albums i own', 'under 2000 listeners', 'spotify', 'music', 'other', 'unknown',
+  'various', 'misc', 'people & blogs', 'entertainment', 'female vocalists', 'male vocalists',
+  'female vocalist', 'male vocalist', 'vocal', 'vocals', 'singer', 'band', 'group',
+  '00s', '90s', '80s', '70s', '60s', '50s', '10s', '20s', '2000s', '1990s', '1980s', '1970s',
+  '2010s', '2020s', 'american', 'british', 'english', 'uk', 'usa', 'canadian', 'australian',
+  'catchy', 'epic', 'masterpiece', 'classic', 'oldies', 'driving', 'workout', 'study',
+  'party', 'chillout', 'memories', 'nostalgia', 'guilty pleasure', 'underrated', 'overrated',
+  'beautiful voice', 'great song', 'best song', 'all time favorites', 'faves', 'fav',
+]);
+const GENERIC_BROAD_TAGS = new Set([
+  'pop', 'rock', 'indie', 'indie pop', 'indie-pop', 'alternative', 'alternativa',
+  'alternative & indie', 'alternative music', 'alt', 'electronic', 'electronica',
+  'electro', 'dance', 'mainstream-pop', 'alt-rock', 'pop-rock', 'indietronica',
+]);
+const GENERIC_NUANCE_SUPPRESS = new Set([
+  'mainstream-pop', 'pop-rock', 'alt-rock', 'indie-pop', 'indietronica',
+]);
 const SOUNDTRACK_THEME_GENRES = new Set([
   'cinematic-score', 'classical', 'modern-classical', 'soundtrack', 'anime-ost', 'video-game-ost',
 ]);
@@ -55,10 +100,80 @@ const POP_PAD_BLACKLIST = new Set([
 const JAPANESE_MARKERS = /\b(j-pop|jpop|japanese|city pop|shibuya|anime|j-rock)\b/i;
 const KOREAN_MARKERS = /\b(k-pop|kpop|korean)\b/i;
 const FRENCH_MARKERS = /\b(french|chanson|francais|french house|french touch|french pop)\b/i;
-const NORDIC_LANG_RE = /\b(finnish|suomi|suomipop|iskelm[aä]|swedish|svenska|norsk|dansk|muille|mit[aä][aä]n|herkkukauppa|naparengas|silkkii|rakastan|kaikki|y[oö]ss[aä]|el[aä]m[aä])\b/i;
-const GERMAN_LANG_RE = /\b(deutschrap|schlager|german\s*pop|volksmusik|weihnachtslieder|liebe|nicht|immer|wieder|sch[oö]n)\b/i;
+const NORDIC_LANG_RE = /\b(finnish|suomi|suomipop|iskelm[aä]|swedish|svenska|norsk|dansk)\b/i;
+const GERMAN_LANG_RE = /\b(deutschrap|schlager|german\s*pop|volksmusik|weihnachtslieder|neue\s+deutsche\s+welle)\b/i;
 const SLAVIC_SCRIPT_RE = /[\u0400-\u04FF]/;
 const TURKISH_LANG_RE = /[şğıŞĞİ]|\b(turkish|t[uü]rk[cç]e|arabesk)\b/i;
+
+function isJunkRawTag(rawTag) {
+  const c = String(rawTag || '').toLowerCase().trim();
+  if (!c || c.length < 2 || c.length > 48) return true;
+  if (JUNK_RAW_TAGS.has(c)) return true;
+  if (/^\d{4}s?$/.test(c)) return true;
+  if (/^(my |i love |seen |fav|top \d|best of|songs? (i|to|for)|tracks? )/.test(c)) return true;
+  return false;
+}
+
+function estimateTrackBpm(genres4 = [], realBpm = null) {
+  if (typeof realBpm === 'number' && Number.isFinite(realBpm) && realBpm >= 42 && realBpm <= 230) {
+    return { bpm: Math.round(realBpm), estimated: false };
+  }
+  const g0 = genres4[0] || '';
+  const node = matrix.GENRE_NODES[g0];
+  const macro = String(node?.macro || node?.family || '').toLowerCase();
+  const y = node?.coords?.[1] ?? 0.5;
+  const z = node?.coords?.[2] ?? 0.5;
+  let est = 108;
+  if (g0 === 'drum-and-bass') est = 172;
+  else if (g0 === 'thrash-metal' || g0 === 'hardcore-punk') est = 165;
+  else if (g0 === 'dubstep' || g0 === 'trap' || g0 === 'drill' || g0 === 'italian-trap') est = 140;
+  else if (g0 === 'techno' || g0 === 'hard-techno' || g0 === 'trance' || g0 === 'eurodance' || g0 === 'hyperpop') est = 134;
+  else if (g0.includes('house') || g0 === 'nu-disco' || g0 === 'disco-funk' || g0 === 'italo-disco' || g0 === 'dance-pop') est = 122;
+  else if (g0 === 'reggaeton' || g0 === 'dancehall' || g0 === 'hip-hop-classic') est = 95;
+  else if (g0 === 'ambient' || g0 === 'acoustic-ballad' || g0 === 'piano-ballad' || g0 === 'downtempo' || g0 === 'bossa-nova') est = 78;
+  else if (macro === 'metal') est = 132 + Math.round(y * 24);
+  else if (macro === 'electronic') est = 114 + Math.round(y * 20);
+  else if (macro === 'rock') est = 106 + Math.round(y * 24);
+  else if (macro === 'classical' || macro === 'jazz' || macro === 'blues') est = 84 + Math.round(y * 26);
+  else est = Math.round(88 + y * 30 + z * 16);
+  return { bpm: Math.max(60, Math.min(185, est)), estimated: true };
+}
+
+function estimateTrackValence(genres4 = [], bpm = null, moodList = [], titleStr = '') {
+  const g0 = genres4[0] && matrix.GENRE_NODES[genres4[0]];
+  const x = g0?.coords?.[0] ?? 0.5;
+  const y = g0?.coords?.[1] ?? 0.5;
+  const z = g0?.coords?.[2] ?? 0.5;
+  const macro = String(g0?.macro || g0?.family || '').toLowerCase();
+  let v = 0.52;
+  if (macro === 'pop' || macro === 'funk-soul' || macro === 'latin') v = 0.68;
+  else if (macro === 'metal') v = 0.24;
+  else if (macro === 'blues' || macro === 'classical') v = 0.38;
+  else if (macro === 'electronic') v = 0.56 + (z - 0.5) * 0.22;
+  else if (macro === 'indie') v = 0.48 - (y - 0.5) * 0.1;
+  else if (macro === 'hiphop') v = 0.46;
+  else if (macro === 'italian') v = 0.54;
+  else if (macro === 'rock') v = 0.46;
+  else v = 0.50 + (0.5 - y) * 0.12 + (x - 0.5) * 0.08;
+
+  if (typeof bpm === 'number' && bpm > 40) {
+    if (bpm >= 115 && bpm <= 135) v += 0.08;
+    else if (bpm < 80) v -= 0.10;
+  }
+  const cue = `${(Array.isArray(moodList) ? moodList : []).join(' ')} ${titleStr || ''}`.toLowerCase();
+  if (/\b(happy|joy|sunshine|party|summer|dance|funky|disco|upbeat|euphoric|love)\b/.test(cue)) v += 0.14;
+  if (/\b(sad|melanchol|dark|doom|goth|depress|lonely|cry|tears|funeral|pain|angry|rage|death)\b/.test(cue)) v -= 0.16;
+  return Math.round(Math.max(0.08, Math.min(0.95, v)) * 1000) / 1000;
+}
+
+function estimateTrackElectronicity(genres4 = [], moodList = [], titleStr = '') {
+  const g0 = genres4[0] && matrix.GENRE_NODES[genres4[0]];
+  let x = g0 && Array.isArray(g0.coords) ? g0.coords[0] : 0.45;
+  const cue = `${(Array.isArray(moodList) ? moodList : []).join(' ')} ${titleStr || ''}`.toLowerCase();
+  if (/\b(acoustic|unplugged|piano|orchestral|symphonic|strings|folk|live acoustic)\b/.test(cue)) x -= 0.22;
+  if (/\b(remix|club mix|dub mix|electro|synth|techno|house|edm|electronic|808)\b/.test(cue)) x += 0.20;
+  return Math.round(Math.max(0.05, Math.min(0.98, x)) * 1000) / 1000;
+}
 
 function isMatchingArtistName(expectedNorm, candidateStr) {
   const e = normStr(expectedNorm);
@@ -121,6 +236,7 @@ class TrackCataloger {
     this.passports = new Map();       // trackId -> Passport
     this.artistCountry = new Map();   // normPrimaryArtist -> 'IT' | 'US' | ...
     this.artistMedianEnergy = new Map(); // normPrimaryArtist -> number
+    this.manualOverrides = new Map(); // trackId -> { primaryGenre?, year?, scene?, updatedAt }
 
     this._saveTimer = null;
     this._countrySaveTimer = null;
@@ -161,6 +277,132 @@ class TrackCataloger {
         }
       }
     } catch {}
+
+    try {
+      if (fs.existsSync(PASSPORT_OVERRIDES_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(PASSPORT_OVERRIDES_FILE, 'utf8'));
+        for (const [k, v] of Object.entries(raw || {})) {
+          if (v && typeof v === 'object') this.manualOverrides.set(String(k), v);
+        }
+        if (this.manualOverrides.size > 0) {
+          console.log(`[Cataloger] Loaded ${this.manualOverrides.size} local manual passport overrides.`);
+        }
+      }
+    } catch {}
+  }
+
+  saveManualOverrides() {
+    try {
+      const obj = {};
+      for (const [k, v] of this.manualOverrides.entries()) obj[k] = v;
+      atomicWriteJsonSync(PASSPORT_OVERRIDES_FILE, obj);
+    } catch (e) {
+      console.warn('[Cataloger] Failed saving passport_overrides.json:', e.message);
+    }
+  }
+
+  setManualOverride(trackId, patch = {}, song = null) {
+    const id = String(trackId || '').trim();
+    if (!id) return null;
+    const prev = this.manualOverrides.get(id) || {};
+    const next = { ...prev };
+    if (patch.primaryGenre !== undefined) {
+      const rawG = String(patch.primaryGenre || '').trim();
+      if (!rawG) {
+        delete next.primaryGenre;
+      } else {
+        const slug = matrix.GENRE_NODES[rawG] ? rawG : matrix.normalizeRawTagToGenre(rawG);
+        if (slug && matrix.GENRE_NODES[slug]) next.primaryGenre = slug;
+      }
+    }
+    if (patch.year !== undefined) {
+      const y = parseInt(patch.year, 10);
+      if (Number.isFinite(y) && y >= 1900 && y <= new Date().getFullYear() + 1) {
+        next.year = y;
+      } else if (patch.year === null || patch.year === '') {
+        delete next.year;
+      }
+    }
+    if (patch.scene !== undefined) {
+      const sc = String(patch.scene || '').trim().toLowerCase();
+      if (!sc) delete next.scene;
+      else if (['global', 'italian', 'latin', 'french', 'kpop', 'jpop', 'german', 'nordic', 'slavic', 'turkish'].includes(sc)) {
+        next.scene = sc;
+      }
+    }
+    next.updatedAt = new Date().toISOString();
+    const hasFields = Boolean(next.primaryGenre || next.year || next.scene);
+    if (hasFields) {
+      this.manualOverrides.set(id, next);
+    } else {
+      this.manualOverrides.delete(id);
+    }
+    this.saveManualOverrides();
+
+    const existing = this.passports.get(id);
+    const baseSong = song || (existing ? { id, artist: existing.artist, title: existing.title, year: existing.year, bpm: existing.bpm } : null);
+    if (baseSong) {
+      const updated = this.applyManualOverride(existing || this.synthesizePassport(baseSong, { deepEnriched: false }), id);
+      this.passports.set(id, updated);
+      this.scheduleSavePassports(true);
+      return updated;
+    }
+    return existing ? this.applyManualOverride(existing, id) : null;
+  }
+
+  getManualOverride(trackId) {
+    return this.manualOverrides.get(String(trackId || '')) || null;
+  }
+
+  applyManualOverride(passport, trackId = null) {
+    if (!passport) return passport;
+    const id = String(trackId || passport.id || '');
+    const ov = this.manualOverrides.get(id);
+    if (!ov) return passport;
+
+    const p = { ...passport, genres: Array.isArray(passport.genres) ? [...passport.genres] : [] };
+    if (ov.primaryGenre && matrix.GENRE_NODES[ov.primaryGenre]) {
+      p.genres = [ov.primaryGenre, ...p.genres.filter((g) => g !== ov.primaryGenre)].slice(0, 4);
+      p.primaryMacro = String(matrix.GENRE_NODES[ov.primaryGenre]?.macro || matrix.GENRE_NODES[ov.primaryGenre]?.family || 'other');
+    }
+    if (ov.year) {
+      p.year = ov.year;
+      p.originalYear = ov.year;
+    }
+    if (ov.scene) {
+      p.scene = ov.scene;
+    }
+    p.manualOverride = { ...ov };
+    p.energy = typeof p.energy === 'number' ? p.energy : estimateTrackEnergy(p.genres, p.bpm, p.moods);
+    p.valence = estimateTrackValence(p.genres, p.bpm, p.moods, p.title);
+    p.electronicity = estimateTrackElectronicity(p.genres, p.moods, p.title);
+    const bpmEst = estimateTrackBpm(p.genres, p.bpm);
+    p.audioVector = {
+      energy: p.energy,
+      valence: p.valence,
+      electronicity: p.electronicity,
+      bpm: bpmEst.bpm,
+      bpmEstimated: bpmEst.estimated,
+    };
+    p.coords = matrix.computeTrack3DCoords(p.genres, {
+      energy: p.energy,
+      tempo: bpmEst.bpm,
+      moods: p.moods,
+    });
+    // Refresh warnings & confidence after manual correction
+    const warns = new Set(Array.isArray(p.metadataWarnings) ? p.metadataWarnings : []);
+    if (ov.primaryGenre) {
+      warns.delete('missing_genre');
+      warns.delete('artist_fallback_only');
+      warns.delete('generic_tags_only');
+    }
+    if (ov.year) {
+      warns.delete('remaster_year_suspected');
+    }
+    p.metadataWarnings = [...warns];
+    p.confidence = p.metadataWarnings.length === 0 ? 'high' : (p.metadataWarnings.includes('missing_genre') ? 'low' : 'medium');
+    p.updatedAt = new Date().toISOString();
+    return p;
   }
 
   scheduleSavePassports(immediate = false) {
@@ -223,6 +465,13 @@ class TrackCataloger {
     ) {
       return 'italian';
     }
+    // Verified Italian title/artist lexicon when country is unknown (prevents false 'global' on Italian Discovery tracks)
+    if (!cc && ITALIAN_LEXICON_RE.test(`${song.title || ''} ${song.artist || ''}`)) {
+      const itHits = (`${song.title || ''} ${song.artist || ''}`).match(new RegExp(ITALIAN_LEXICON_RE.source, 'gi')) || [];
+      if (itHits.length >= 2 || /[àèéìòù]/.test(String(song.title || ''))) {
+        return 'italian';
+      }
+    }
     if (typeof this.detectLegacyScene === 'function') {
       try {
         const legacy = this.detectLegacyScene(song, []);
@@ -245,80 +494,96 @@ class TrackCataloger {
     if ((cc === 'FR' || FRENCH_MARKERS.test(artistAndId3)) && !gSet.has('french-house')) return 'french';
     const titleAndArtist = `${song.artist || ''} ${song.title || ''}`;
     if (SLAVIC_SCRIPT_RE.test(titleAndArtist)) return 'slavic';
-    if (TURKISH_LANG_RE.test(titleAndArtist) || TURKISH_LANG_RE.test(artistAndId3)) return 'turkish';
-    if (NORDIC_LANG_RE.test(titleAndArtist) || NORDIC_LANG_RE.test(artistAndId3)) return 'nordic';
-    if (GERMAN_LANG_RE.test(titleAndArtist) && !/\b(english|american|british)\b/i.test(artistAndId3)) return 'german';
+    if (cc === 'TR' || TURKISH_LANG_RE.test(titleAndArtist) || TURKISH_LANG_RE.test(artistAndId3)) return 'turkish';
+    if (['FI', 'SE', 'NO', 'DK', 'IS'].includes(cc) && (NORDIC_LANG_RE.test(titleAndArtist) || NORDIC_LANG_RE.test(artistAndId3))) return 'nordic';
+    if (['DE', 'AT', 'CH'].includes(cc) && GERMAN_LANG_RE.test(artistAndId3)) return 'german';
+    if (GERMAN_LANG_RE.test(artistAndId3) && !/\b(english|american|british)\b/i.test(artistAndId3)) return 'german';
     return 'global';
   }
 
   /**
-   * Core Per-Track 4-Genre Scoring Engine.
-   * Combines Track Tags (highest), Deezer album/track genre,
-   * MusicBrainz recording tags, Featuring artists, and Artist tags.
+   * Core Track-First 4-Genre Scoring Engine.
+   * Strict Cascade: Track (Last.fm track, MB recording, ID3) -> Album (Deezer album) -> Artist (last fallback, reduced weight).
    */
   synthesizePassport(song, externalSignals = {}) {
     const id = String(song.id || '');
     const canonicalMeta = normalizer.buildCanonicalTrackKey(song.artist || '', song.title || '');
     const rawPrimary = canonicalMeta.primaryArtist || extractPrimaryArtistName(song.artist || '');
     const normPrimary = canonicalMeta.primaryArtistNormalized || normStr(rawPrimary);
-    const amMoodList = [];
-    const realEnergy = null;
-    const realTempo = typeof externalSignals.deezerBpm === 'number' && externalSignals.deezerBpm > 40
+    const amMoodList = Array.isArray(externalSignals.moods) ? externalSignals.moods : [];
+    const realEnergy = typeof externalSignals.energy === 'number' && Number.isFinite(externalSignals.energy)
+      ? Math.max(0.05, Math.min(0.98, externalSignals.energy))
+      : null;
+    const rawRealTempo = typeof externalSignals.deezerBpm === 'number' && externalSignals.deezerBpm > 40
       ? Math.round(externalSignals.deezerBpm)
-      : (song.bpm || null);
+      : (typeof song.bpm === 'number' && song.bpm > 40 ? Math.round(song.bpm) : null);
     const artistRawTags = this.artistTagCache.get(normPrimary) || externalSignals.artistTags || [];
     const isAcousticOutlier = false;
 
-    // Weighted vote accumulator over canonical micro-genre IDs
-    const BROAD_RAW_TAGS = new Set([
-      'rock', 'alternative', 'alternativa', 'alternative & indie', 'alternative music', 'alt',
-      'pop', 'electronic', 'electronica', 'electro', 'indie', 'music',
-      'dance', 'female vocalists', 'male vocalists', 'seen live',
-      'favorites', 'favourite', '00s', '90s', '10s', '20s',
-    ]);
-    const trackYear = Number(externalSignals.deezerYear || song.year || 0);
+    // Anti-Remaster Original Year Resolution
+    const titleAlbumStr = `${song.title || ''} ${song.album || ''}`;
+    const isRemasterSuspected = REMASTER_EDITION_RE.test(titleAlbumStr);
+    const mbOrigYear = Number(externalSignals.mbOriginalYear || 0);
+    const dzYear = Number(externalSignals.deezerYear || 0);
+    const id3Year = Number(song.year || 0);
+    const currentYear = new Date().getFullYear() + 1;
+    const validY = (y) => Number.isFinite(y) && y >= 1920 && y <= currentYear;
+    let resolvedYear = null;
+    if (validY(mbOrigYear)) {
+      resolvedYear = mbOrigYear;
+    } else if (isRemasterSuspected) {
+      const candidatesY = [id3Year, dzYear].filter(validY);
+      resolvedYear = candidatesY.length > 0 ? Math.min(...candidatesY) : null;
+    } else {
+      resolvedYear = validY(dzYear) ? dzYear : (validY(id3Year) ? id3Year : null);
+    }
+    const trackYear = resolvedYear || 0;
+
+    // Helper: validate & vote raw tags against genre_atlas.json (filtering junk tags)
     const votes = new Map();
+    const specificTagsSeen = new Set();
+    const validRawTagsSeen = [];
     const addVote = (rawTag, weight, isBroadSource = false) => {
       const cleanedRaw = String(rawTag || '').toLowerCase().trim();
-      if (!cleanedRaw) return;
+      if (!cleanedRaw || isJunkRawTag(cleanedRaw)) return false;
       let g = matrix.normalizeRawTagToGenre(cleanedRaw);
-      if (!g) return;
+      if (!g || !matrix.GENRE_NODES[g]) return false;
       if (g === 'hip-hop-classic' && trackYear >= 2014 && /^(hip[\s-]*hop|rap)$/i.test(cleanedRaw)) {
         g = 'hip-hop-modern';
       } else if (g === 'alt-rock' && trackYear > 1940 && trackYear < 1990 && cleanedRaw === 'rock') {
         g = 'classic-rock';
       }
       let adjW = weight;
-      if (BROAD_RAW_TAGS.has(cleanedRaw)) {
-        adjW *= isBroadSource ? 0.22 : 0.35;
+      const isGeneric = GENERIC_BROAD_TAGS.has(cleanedRaw);
+      if (isGeneric) {
+        adjW *= isBroadSource ? 0.22 : 0.38;
       } else if (cleanedRaw === 'soundtrack' || cleanedRaw === 'ost') {
-        adjW *= 0.35; // Movie soundtracks (e.g. Eminem Lose Yourself) shouldn't override Hip-Hop/Rock!
+        adjW *= 0.35;
+      } else {
+        specificTagsSeen.add(g);
       }
+      validRawTagsSeen.push(cleanedRaw);
       votes.set(g, (votes.get(g) || 0) + adjW);
+      return true;
     };
 
-    // 1. Track-level Last.fm tags (HIGHEST authority for THIS specific song!)
+    // === STAGE 1: TRACK-LEVEL SIGNALS (Highest Authority) ===
     const cachedTrackKey = `${normPrimary}:${normStr(cleanTrackTitleForSearch(song.title || '', rawPrimary))}`;
     const cachedLfmTrackTags = this.trackTagCache.get(cachedTrackKey) || [];
     const lfmTrackTags = (Array.isArray(externalSignals.lastFmTrackTags) && externalSignals.lastFmTrackTags.length > 0)
       ? externalSignals.lastFmTrackTags
       : (Array.isArray(cachedLfmTrackTags) ? cachedLfmTrackTags : []);
+    let trackValidHits = 0;
     lfmTrackTags.forEach((tag, idx) => {
       const rankDecay = Math.max(0.45, 1.0 - idx * 0.08);
-      addVote(tag, 3.0 * rankDecay);
+      if (addVote(tag, 3.2 * rankDecay)) trackValidHits++;
     });
 
-    // 2. MusicBrainz recording-level tags (curated community per-song genres)
     const mbTrackTags = Array.isArray(externalSignals.mbTrackTags) ? externalSignals.mbTrackTags : [];
     mbTrackTags.forEach((tag, idx) => {
-      addVote(tag, 2.8 * Math.max(0.5, 1.0 - idx * 0.1));
+      if (addVote(tag, 3.0 * Math.max(0.5, 1.0 - idx * 0.1))) trackValidHits++;
     });
 
-    // 3. Deezer album genres for this specific release
-    const dzGenres = Array.isArray(externalSignals.deezerGenres) ? externalSignals.deezerGenres : [];
-    dzGenres.forEach((g) => addVote(g, 1.6));
-
-    // 5. ID3 / Navidrome genre tags on this track (both song.genre and song.genres array)
     const id3Raw = [];
     if (song.genre) id3Raw.push(...String(song.genre).split(/[,;\/|]+/));
     if (Array.isArray(song.genres)) {
@@ -326,28 +591,50 @@ class TrackCataloger {
         if (gObj?.name) id3Raw.push(String(gObj.name));
       }
     }
-    const id3Uniq = [...new Set(id3Raw.map((s) => s.trim()).filter((s) => s && !/^(unknown|music|other|various|misc|people & blogs|entertainment)$/i.test(s)))];
-    id3Uniq.forEach((p) => addVote(p, 1.8));
+    const id3Uniq = [...new Set(id3Raw.map((s) => s.trim()).filter((s) => s && !isJunkRawTag(s)))];
+    id3Uniq.forEach((p) => {
+      if (addVote(p, 2.0)) trackValidHits++;
+    });
 
-    // 6. Featured artists' tags (captures genuine crossovers like "Gorillaz feat. Tame Impala"!)
-    const featArtists = this.extractFeaturedArtists(song.artist || '', song.title || '');
-    for (const fArt of featArtists) {
-      const fTags = this.artistTagCache.get(normStr(fArt)) || [];
-      fTags.slice(0, 5).forEach((tag, idx) => {
-        addVote(tag, 1.1 * Math.max(0.5, 1.0 - idx * 0.12));
+    // === STAGE 2: ALBUM-LEVEL SIGNALS (Only if track has NO valid genre or only generic tags) ===
+    const dzGenres = Array.isArray(externalSignals.deezerGenres) ? externalSignals.deezerGenres : [];
+    let albumValidHits = 0;
+    const trackHasSpecificGenre = trackValidHits > 0 && specificTagsSeen.size > 0;
+    if (!trackHasSpecificGenre) {
+      const albumWeight = trackValidHits === 0 ? 1.8 : 0.9;
+      dzGenres.forEach((g) => {
+        if (addVote(g, albumWeight, true)) albumValidHits++;
       });
     }
 
-    // 7. Artist-level tags (subordinate to per-track signals so a rock track by a ballad artist isn't buried!)
-    const hasTrackLevelSignals = lfmTrackTags.length >= 2 || mbTrackTags.length >= 1 || amMoodList.length > 0;
-    const artistTagWeight = isAcousticOutlier ? 0.45 : (hasTrackLevelSignals ? 0.95 : 1.55);
-    artistRawTags.slice(0, 10).forEach((tag, idx) => {
-      const rankDecay = Math.max(0.4, 1.0 - idx * 0.08);
-      addVote(tag, artistTagWeight * rankDecay);
-    });
+    // === STAGE 3: ARTIST-LEVEL FALLBACK (ONLY if Track + Album produced ZERO valid genres!) ===
+    let usedArtistFallbackOnly = false;
+    let artistValidHits = 0;
+    if (trackValidHits === 0 && albumValidHits === 0) {
+      artistRawTags.slice(0, 10).forEach((tag, idx) => {
+        const rankDecay = Math.max(0.35, 1.0 - idx * 0.09);
+        if (addVote(tag, 1.15 * rankDecay, true)) artistValidHits++;
+      });
+      if (artistValidHits > 0) usedArtistFallbackOnly = true;
+    }
+
+    // Featured artists: subtle nuance only if track has no specific genre yet
+    if (trackValidHits === 0) {
+      const featArtists = this.extractFeaturedArtists(song.artist || '', song.title || '');
+      for (const fArt of featArtists) {
+        const fTags = this.artistTagCache.get(normStr(fArt)) || [];
+        fTags.slice(0, 4).forEach((tag, idx) => {
+          addVote(tag, 0.75 * Math.max(0.45, 1.0 - idx * 0.12), true);
+        });
+      }
+    }
+
+    const activeSignalTags = usedArtistFallbackOnly
+      ? [...artistRawTags]
+      : [...lfmTrackTags, ...mbTrackTags, ...id3Uniq, ...(!trackHasSpecificGenre ? dzGenres : [])];
+    const allTagText = [...activeSignalTags, ...amMoodList].join(' ').toLowerCase();
 
     // 8. Disambiguate broad "Alternative" catch-all (prevents indie/alt-pop tracks from flooding alt-rock!)
-    const allTagText = [...lfmTrackTags, ...mbTrackTags, ...dzGenres, ...id3Uniq, ...artistRawTags, ...amMoodList].join(' ').toLowerCase();
     const hasExplicitRockOrMetal = EXPLICIT_ROCK_METAL_RE.test(allTagText);
     const hasPopOrIndieSignals =
       votes.has('mainstream-pop') ||
@@ -366,8 +653,7 @@ class TrackCataloger {
       votes.set('alt-rock', altRockVote * 0.20);
     }
 
-    // 8b. Italian classic singer-songwriter / blues / folk disambiguation:
-    // prevent a broad 'rock' artist tag (e.g. Pino Daniele) from turning cantautorato/blues into G1=alt-rock
+    // 8b. Italian classic singer-songwriter / blues / folk disambiguation
     const preCheckCountry = String(externalSignals.mbCountry || this.artistCountry.get(normPrimary) || '').toUpperCase();
     const isItalianHeritageArtist =
       preCheckCountry === 'IT' ||
@@ -384,21 +670,19 @@ class TrackCataloger {
       votes.set('italian-pop', (votes.get('italian-pop') || 0) + arVote * 0.45);
       votes.set('alt-rock', arVote * 0.25);
     }
+
     // 9. Era & BPM Physics Sanity Adjustment
     if (trackYear > 1940 && trackYear < 1998) {
-      // Modern genres (reggaeton, trap, dubstep, hyperpop, drill) cannot exist on pre-1998 releases (prevents homonym artist tag collisions like 1982 Toto!)
       for (const modG of POST_1998_GENRES) {
         if (votes.has(modG)) votes.set(modG, votes.get(modG) * 0.05);
       }
     }
-    if (typeof realTempo === 'number' && realTempo > 40) {
-      if (realTempo >= 135) {
-        // High-BPM tracks (e.g. Ricky Martin 178 BPM) cannot be tagged acoustic-ballad/ambient
+    if (typeof rawRealTempo === 'number' && rawRealTempo > 40) {
+      if (rawRealTempo >= 135) {
         for (const calmG of CALM_BALLAD_GENRES) {
           if (votes.has(calmG)) votes.set(calmG, votes.get(calmG) * 0.15);
         }
-      } else if (realTempo >= 52 && realTempo <= 84) {
-        // Slow ballads/downtempo tracks (e.g. 79 BPM) shouldn't be pulled into high-energy club genres
+      } else if (rawRealTempo >= 52 && rawRealTempo <= 84) {
         for (const fastG of FAST_CLUB_GENRES) {
           if (votes.has(fastG)) votes.set(fastG, votes.get(fastG) * 0.35);
         }
@@ -408,29 +692,36 @@ class TrackCataloger {
       for (const [gId, sc] of [...votes.entries()]) {
         const node = matrix.GENRE_NODES[gId];
         if (!node) continue;
-        // Real energy in [0..1] matches Y-axis [0..1]
         const trackY = Math.max(0, Math.min(1, realEnergy));
         const yDiff = Math.abs(node.coords[1] - trackY);
-        if (yDiff > 0.36) {
-          // Strong contradiction between tag intensity and real audio energy (e.g. ballad tagged heavy-metal or vice versa)
-          votes.set(gId, sc * 0.25);
-        } else if (yDiff < 0.16) {
-          votes.set(gId, sc * 1.25);
-        }
-      }
-      // If acoustic outlier and very low energy, boost acoustic-ballad / downtempo / ambient-pop
-      if (isAcousticOutlier && realEnergy < 0.34) {
-        votes.set('acoustic-ballad', (votes.get('acoustic-ballad') || 0) + 1.4);
+        if (yDiff > 0.36) votes.set(gId, sc * 0.25);
+        else if (yDiff < 0.16) votes.set(gId, sc * 1.25);
       }
     }
 
     // Sort candidate micro-genres by score
     const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
 
-    // Select 4 diversified, complementary micro-genres [G1, G2, G3, G4]
+    // High-identity genre priority over umbrella tags (e.g. hip-hop/rap/metal/techno/jazz/classical beat cantautorato/pop/rock/indie)
+    if (ranked.length > 1 && UMBRELLA_G1_GENRES.has(ranked[0][0])) {
+      const topScore = ranked[0][1] || 0;
+      const hiIdx = ranked.findIndex(
+        ([gId, sc], idx) => idx > 0 && HIGH_IDENTITY_GENRES.has(gId) && sc >= Math.max(0.75, topScore * 0.28)
+      );
+      if (hiIdx > 0) {
+        const [promoted] = ranked.splice(hiIdx, 1);
+        ranked.unshift(promoted);
+      }
+    }
+
+    // Select Primary Identity (G1) + Nuances (G2-G4), suppressing generic tags in G2-G4 when G1 is specific
     let genres4 = [];
     for (const [gId] of ranked) {
       if (genres4.length >= 4) break;
+      if (genres4.length >= 1 && !GENERIC_NUANCE_SUPPRESS.has(genres4[0]) && GENERIC_NUANCE_SUPPRESS.has(gId)) {
+        // Suppress generic pop/rock/indie-pop in G2-G4 when the track already has a specific primary identity
+        continue;
+      }
       if (!genres4.includes(gId)) genres4.push(gId);
     }
     if (genres4.length > 1 && HEAVY_ROCK_METAL_G1.has(genres4[0])) {
@@ -440,7 +731,7 @@ class TrackCataloger {
       genres4 = genres4.filter((g, idx) => idx === 0 || !SOUNDTRACK_THEME_GENRES.has(g) || (votes.get(g) || 0) >= 2.5);
     }
 
-    // Guarantee at least 1 genre from fallback hints or acoustics if completely untagged
+    let missingGenreFallback = false;
     if (genres4.length === 0) {
       if (Array.isArray(externalSignals.fallbackGenres) && externalSignals.fallbackGenres.length > 0) {
         for (const fg of externalSignals.fallbackGenres) {
@@ -453,6 +744,7 @@ class TrackCataloger {
     }
     const mbCountry = externalSignals.mbCountry || this.artistCountry.get(normPrimary) || '';
     if (genres4.length === 0) {
+      missingGenreFallback = true;
       const earlyScene = this.detectScene(song, [], [], mbCountry, artistRawTags);
       if (earlyScene === 'italian') {
         if (trackYear > 1940 && trackYear < 1995) {
@@ -471,21 +763,23 @@ class TrackCataloger {
       }
     }
 
-    // Complete up to 4 slots cleanly via closest 3D Matrix neighbors (consistent with real energy & regional/theme boundaries!)
+    // Complete up to 4 slots via closest 3D Matrix neighbors (suppressing generic pop/rock padding when G1 is specific)
     const prePadJoined = `${artistRawTags.join(' ')} ${id3Uniq.join(' ')} ${lfmTrackTags.join(' ')} ${mbTrackTags.join(' ')}`;
     const prePadCountry = String(mbCountry).toUpperCase();
     const allowItalianPad = prePadCountry === 'IT' || ITALIAN_MARKERS.test(prePadJoined) || genres4.some((g) => g.startsWith('italian-') || g === 'cantautorato');
     const isProtectedThemePrimary = PROTECTED_THEME_GENRES.has(genres4[0]);
     const blockPopPad = HEAVY_ROCK_METAL_G1.has(genres4[0]);
     const blockSoundtrackPad = !SOUNDTRACK_THEME_GENRES.has(genres4[0]);
+    const g1IsSpecific = !GENERIC_NUANCE_SUPPRESS.has(genres4[0]);
     while (genres4.length < 4 && !isProtectedThemePrimary) {
       const anchor = genres4[genres4.length === 1 ? 0 : Math.min(genres4.length - 1, 1)];
-      const nbrs = matrix.getDirectNeighbors(anchor, 10).filter((n) => {
+      const nbrs = matrix.getDirectNeighbors(anchor, 12).filter((n) => {
         if (genres4.includes(n.id)) return false;
+        if (g1IsSpecific && GENERIC_NUANCE_SUPPRESS.has(n.id)) return false;
         if (!allowItalianPad && (n.id.startsWith('italian-') || n.id === 'cantautorato')) return false;
         if (blockPopPad && POP_PAD_BLACKLIST.has(n.id)) return false;
         if (blockSoundtrackPad && SOUNDTRACK_THEME_GENRES.has(n.id)) return false;
-        if (typeof realTempo === 'number' && realTempo >= 135 && CALM_BALLAD_GENRES.has(n.id)) return false;
+        if (typeof rawRealTempo === 'number' && rawRealTempo >= 135 && CALM_BALLAD_GENRES.has(n.id)) return false;
         return true;
       });
       if (nbrs.length === 0) break;
@@ -508,24 +802,52 @@ class TrackCataloger {
       scene = externalSignals.fallbackScene;
     }
 
+    // Continuous Audio/Mood Vector (NEVER null!)
+    const bpmInfo = estimateTrackBpm(genres4, rawRealTempo);
     const effectiveEnergy = realEnergy !== null
       ? Math.round(realEnergy * 1000) / 1000
-      : ((realTempo !== null || amMoodList.length > 0) ? estimateTrackEnergy(genres4, realTempo, amMoodList) : null);
+      : estimateTrackEnergy(genres4, bpmInfo.bpm, amMoodList);
+    const effectiveValence = estimateTrackValence(genres4, bpmInfo.bpm, amMoodList, song.title || '');
+    const effectiveElectronicity = estimateTrackElectronicity(genres4, amMoodList, song.title || '');
+    const primaryMacro = String(matrix.GENRE_NODES[genres4[0]]?.macro || matrix.GENRE_NODES[genres4[0]]?.family || 'other');
 
     const acoustics = {
       energy: effectiveEnergy,
-      tempo: realTempo,
+      tempo: bpmInfo.bpm,
       moods: amMoodList,
     };
     const coords = matrix.computeTrack3DCoords(genres4, acoustics);
 
     const sources = [];
     if (lfmTrackTags.length > 0) sources.push('lastfm_track');
-    if (mbTrackTags.length > 0 || mbCountry) sources.push('musicbrainz');
+    if (mbTrackTags.length > 0 || mbCountry || validY(mbOrigYear)) sources.push('musicbrainz');
     if (dzGenres.length > 0 || externalSignals.deezerBpm) sources.push('deezer');
-    if (artistRawTags.length > 0) sources.push('artist_tags');
+    if (id3Uniq.length > 0) sources.push('id3_track');
+    if (usedArtistFallbackOnly) sources.push('artist_fallback');
 
-    return {
+    // Confidence & Anomaly Flags
+    const metadataWarnings = [];
+    if (missingGenreFallback) metadataWarnings.push('missing_genre');
+    if (usedArtistFallbackOnly) metadataWarnings.push('artist_fallback_only');
+    if (isRemasterSuspected && !validY(mbOrigYear) && (!resolvedYear || resolvedYear >= 1998)) {
+      metadataWarnings.push('remaster_year_suspected');
+    }
+    if (rawRealTempo === null) metadataWarnings.push('missing_bpm');
+    if (!missingGenreFallback && specificTagsSeen.size === 0 && validRawTagsSeen.length > 0) {
+      metadataWarnings.push('generic_tags_only');
+    }
+    if (!song.title || !String(song.title).trim() || UNPARSED_TITLE_RE.test(String(song.title))) {
+      metadataWarnings.push('unparsed_title');
+    }
+
+    let confidence = 'high';
+    if (missingGenreFallback || metadataWarnings.includes('unparsed_title') || (usedArtistFallbackOnly && metadataWarnings.length >= 3)) {
+      confidence = 'low';
+    } else if (usedArtistFallbackOnly || metadataWarnings.includes('generic_tags_only') || metadataWarnings.includes('remaster_year_suspected') || (trackValidHits === 0 && albumValidHits > 0)) {
+      confidence = 'medium';
+    }
+
+    const passport = {
       id,
       artist: song.artist || '',
       title: song.title || '',
@@ -534,19 +856,36 @@ class TrackCataloger {
       canonicalKey: canonicalMeta.canonicalKey,
       canonicalTitleKey: canonicalMeta.canonicalTitleKey,
       genres: genres4,
+      primaryMacro,
       coords,
       scene,
-      bpm: realTempo,
+      bpm: rawRealTempo,
       energy: effectiveEnergy,
+      valence: effectiveValence,
+      electronicity: effectiveElectronicity,
+      audioVector: {
+        energy: effectiveEnergy,
+        valence: effectiveValence,
+        electronicity: effectiveElectronicity,
+        bpm: bpmInfo.bpm,
+        bpmEstimated: bpmInfo.estimated,
+      },
       embedding2d: null,
       moods: amMoodList.slice(0, 5),
-      year: externalSignals.deezerYear || song.year || null,
+      year: resolvedYear,
+      originalYear: validY(mbOrigYear) ? mbOrigYear : resolvedYear,
       isAcousticOutlier,
+      confidence,
+      metadataWarnings,
+      cascadeLevel: missingGenreFallback ? 'fallback' : (trackValidHits > 0 ? 'track' : (albumValidHits > 0 ? 'album' : 'artist')),
       deepEnriched: Boolean(externalSignals.deepEnriched),
       passportVersion: PASSPORT_SCHEMA_VERSION,
+      catalogSchemaVersion: PASSPORT_SCHEMA_VERSION,
       sources,
       updatedAt: new Date().toISOString(),
     };
+
+    return this.applyManualOverride(passport, id);
   }
 
   /**
@@ -725,19 +1064,71 @@ class TrackCataloger {
               dirty = true;
             }
           }
-          existing.genres = genres.slice(0, 4);
-          // 4. Populate deterministic energy proxy when energy is null (enables smooth energy transitions!)
-          if (existing.energy === null && (existing.bpm || (Array.isArray(existing.moods) && existing.moods.length > 0))) {
-            existing.energy = estimateTrackEnergy(existing.genres, existing.bpm, existing.moods);
+          // 5b. High-identity genre promotion on schema upgrade (e.g. Caparezza: italian-hiphop beats umbrella cantautorato/italian-pop)
+          if (genres.length > 0 && UMBRELLA_G1_GENRES.has(genres[0])) {
+            let hiSlug = genres.slice(1).find((g) => HIGH_IDENTITY_GENRES.has(g)) || null;
+            if (!hiSlug) {
+              const allKnownTags = [...artistRawTags, ...id3Genres];
+              for (const rt of allKnownTags) {
+                const slug = matrix.normalizeRawTagToGenre(String(rt || ''));
+                if (slug && HIGH_IDENTITY_GENRES.has(slug)) {
+                  hiSlug = slug;
+                  break;
+                }
+              }
+            }
+            if (hiSlug) {
+              genres = [hiSlug, ...genres.filter((g) => g !== hiSlug)].slice(0, 4);
+              dirty = true;
+            }
           }
+          existing.genres = genres.slice(0, 4);
+          existing.primaryMacro = String(matrix.GENRE_NODES[existing.genres[0]]?.macro || matrix.GENRE_NODES[existing.genres[0]]?.family || 'other');
+          // 4. Always populate continuous audio/mood vector (never null!)
+          const bpmEst = estimateTrackBpm(existing.genres, existing.bpm);
+          existing.energy = typeof existing.energy === 'number'
+            ? existing.energy
+            : estimateTrackEnergy(existing.genres, bpmEst.bpm, existing.moods);
+          existing.valence = typeof existing.valence === 'number'
+            ? existing.valence
+            : estimateTrackValence(existing.genres, bpmEst.bpm, existing.moods, existing.title || song.title);
+          existing.electronicity = typeof existing.electronicity === 'number'
+            ? existing.electronicity
+            : estimateTrackElectronicity(existing.genres, existing.moods, existing.title || song.title);
+          existing.audioVector = {
+            energy: existing.energy,
+            valence: existing.valence,
+            electronicity: existing.electronicity,
+            bpm: bpmEst.bpm,
+            bpmEstimated: bpmEst.estimated,
+          };
+          // Refresh warnings & confidence on schema upgrade
+          const warns = [];
+          if (!Array.isArray(existing.sources) || existing.sources.length === 0) warns.push('missing_genre');
+          if (Array.isArray(existing.sources) && existing.sources.length === 1 && (existing.sources[0] === 'artist_tags' || existing.sources[0] === 'artist_fallback')) {
+            warns.push('artist_fallback_only');
+          }
+          if (REMASTER_EDITION_RE.test(`${song.title || existing.title || ''} ${song.album || ''}`) && (!existing.originalYear || existing.originalYear >= 1998)) {
+            warns.push('remaster_year_suspected');
+          }
+          if (!existing.bpm) warns.push('missing_bpm');
+          if (existing.genres.every((g) => GENERIC_NUANCE_SUPPRESS.has(g))) warns.push('generic_tags_only');
+          if (!existing.title || UNPARSED_TITLE_RE.test(String(existing.title))) warns.push('unparsed_title');
+          existing.metadataWarnings = warns;
+          existing.confidence = warns.includes('missing_genre') || warns.includes('unparsed_title')
+            ? 'low'
+            : (warns.includes('artist_fallback_only') || warns.includes('generic_tags_only') || warns.includes('remaster_year_suspected') ? 'medium' : 'high');
           existing.passportVersion = PASSPORT_SCHEMA_VERSION;
+          existing.catalogSchemaVersion = PASSPORT_SCHEMA_VERSION;
           dirty = true;
           upgraded++;
         }
-        if (dirty) {
+        if (this.manualOverrides.has(id)) {
+          this.passports.set(id, this.applyManualOverride(existing, id));
+        } else if (dirty) {
           existing.coords = matrix.computeTrack3DCoords(existing.genres, {
             energy: existing.energy,
-            tempo: existing.bpm,
+            tempo: existing.audioVector?.bpm || existing.bpm,
             moods: existing.moods,
           });
           existing.updatedAt = new Date().toISOString();
@@ -788,6 +1179,7 @@ class TrackCataloger {
       deezerBpm: null,
       deezerYear: null,
       mbTrackTags: [],
+      mbOriginalYear: null,
       mbCountry: this.artistCountry.get(normPrimary) || '',
       deepEnriched: true,
     };
@@ -911,26 +1303,59 @@ class TrackCataloger {
         signals.mbCountry = '';
       }
 
-      // Recording lookup ONLY when BOTH Last.fm track tags AND Deezer genres are sparse
-      if (signals.lastFmTrackTags.length < 2 && signals.deezerGenres.length === 0 && cleanTitle) {
+      // Recording lookup when tags are sparse OR when remaster/deluxe/edition original first-release-date is needed
+      const needsOriginalYear = REMASTER_EDITION_RE.test(`${song.title || ''} ${song.album || ''}`) || !song.year;
+      if ((signals.lastFmTrackTags.length < 2 && signals.deezerGenres.length === 0 || needsOriginalYear) && cleanTitle) {
         try {
           await this.enqueueMusicBrainz(async () => {
             const ctrl2 = new AbortController();
             const t2 = setTimeout(() => ctrl2.abort(), 3500);
             const mbUrl = song.musicBrainzId
-              ? `https://musicbrainz.org/ws/2/recording/${encodeURIComponent(song.musicBrainzId)}?inc=tags+genres&fmt=json`
-              : `https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(`recording:"${cleanTitle}" AND artist:"${rawPrimary}"`)}&limit=1&fmt=json`;
+              ? `https://musicbrainz.org/ws/2/recording/${encodeURIComponent(song.musicBrainzId)}?inc=tags+genres+releases&fmt=json`
+              : `https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(`recording:"${cleanTitle}" AND artist:"${rawPrimary}"`)}&limit=3&fmt=json`;
             const rRes = await fetch(mbUrl, { headers, signal: ctrl2.signal })
               .then((r) => (r.ok ? r.json() : null))
               .finally(() => clearTimeout(t2));
-            const rec = song.musicBrainzId ? rRes : (Array.isArray(rRes?.recordings) ? rRes.recordings[0] : null);
-            const combined = [...(Array.isArray(rec?.genres) ? rec.genres : []), ...(Array.isArray(rec?.tags) ? rec.tags : [])];
-            if (combined.length > 0) {
-              signals.mbTrackTags = combined
-                .filter((x) => (x.count || 0) >= 1 && x.name)
-                .sort((a, b) => (b.count || 0) - (a.count || 0))
-                .slice(0, 6)
-                .map((x) => String(x.name).toLowerCase());
+            const recs = song.musicBrainzId
+              ? (rRes ? [rRes] : [])
+              : (Array.isArray(rRes?.recordings) ? rRes.recordings : []);
+            // Strict artist-credit verification to prevent homonymous recording year/tag collisions
+            const matchingRecs = song.musicBrainzId
+              ? recs
+              : recs.filter((r) => {
+                  const credits = Array.isArray(r?.['artist-credit']) ? r['artist-credit'] : [];
+                  if (credits.length === 0) return false;
+                  const creditStr = credits.map((c) => c?.name || c?.artist?.name || '').join(' ');
+                  return isMatchingArtistName(normPrimary, creditStr);
+                });
+            const rec = matchingRecs[0] || null;
+            if (rec) {
+              const combined = [...(Array.isArray(rec.genres) ? rec.genres : []), ...(Array.isArray(rec.tags) ? rec.tags : [])];
+              if (combined.length > 0) {
+                signals.mbTrackTags = combined
+                  .filter((x) => (x.count || 0) >= 1 && x.name && !isJunkRawTag(x.name))
+                  .sort((a, b) => (b.count || 0) - (a.count || 0))
+                  .slice(0, 6)
+                  .map((x) => String(x.name).toLowerCase());
+              }
+              // Anti-Remaster: collect earliest first-release-date ONLY from artist-verified recordings/releases
+              const yearsFound = [];
+              for (const r of matchingRecs) {
+                if (typeof r?.['first-release-date'] === 'string' && /^\d{4}/.test(r['first-release-date'])) {
+                  yearsFound.push(parseInt(r['first-release-date'].slice(0, 4), 10));
+                }
+                if (Array.isArray(r?.releases)) {
+                  for (const rel of r.releases) {
+                    if (typeof rel?.date === 'string' && /^\d{4}/.test(rel.date)) {
+                      yearsFound.push(parseInt(rel.date.slice(0, 4), 10));
+                    }
+                  }
+                }
+              }
+              const validYears = yearsFound.filter((y) => Number.isFinite(y) && y >= 1920 && y <= new Date().getFullYear());
+              if (validYears.length > 0) {
+                signals.mbOriginalYear = Math.min(...validYears);
+              }
             }
           });
         } catch {}
@@ -964,7 +1389,10 @@ class TrackCataloger {
 
   getPassport(songOrId) {
     const id = typeof songOrId === 'string' ? songOrId : String(songOrId?.id || '');
-    if (id && this.passports.has(id)) return this.passports.get(id);
+    if (id && this.passports.has(id)) {
+      const p = this.passports.get(id);
+      return this.manualOverrides.has(id) && !p.manualOverride ? this.applyManualOverride(p, id) : p;
+    }
     if (songOrId && typeof songOrId === 'object') {
       const p = this.synthesizePassport(songOrId, { deepEnriched: false });
       const isRemoteTemp = /^(ext-|external-|yt-|disc-|mb-)/.test(id);
@@ -972,6 +1400,133 @@ class TrackCataloger {
       return p;
     }
     return null;
+  }
+
+  /**
+   * Force a live 1-click re-enrichment for a single track (used by Dashboard "Salute Metadati").
+   */
+  async reEnrichTrack(song) {
+    if (!song || !song.id) return null;
+    const rawPrimary = extractPrimaryArtistName(song.artist || '');
+    const normPrimary = normStr(rawPrimary);
+    const cleanTitle = cleanTrackTitleForSearch(song.title || '', rawPrimary);
+    const cachedTrackKey = `${normPrimary}:${normStr(cleanTitle)}`;
+    this.trackTagCache.delete(cachedTrackKey);
+    const signals = await this.fetchLiveTrackSignals(song, true);
+    const passport = this.synthesizePassport(song, signals);
+    this.passports.set(String(song.id), passport);
+    this.scheduleSavePassports(true);
+    return passport;
+  }
+
+  /**
+   * Metadata Health Report for Dashboard "Salute Metadati" section.
+   * Never modifies audio files — provides read-only diagnostics + actionable NAS tag suggestions.
+   */
+  getMetadataHealthReport(nasTracks = [], opts = {}) {
+    const filter = String(opts.filter || 'all').trim().toLowerCase();
+    const search = String(opts.search || '').trim().toLowerCase();
+    const limit = Math.max(1, Math.min(200, Number(opts.limit) || 60));
+    const offset = Math.max(0, Number(opts.offset) || 0);
+
+    let total = 0;
+    let completeCount = 0;
+    let partialArtistFallbackCount = 0;
+    let needsImprovementCount = 0;
+    const warningCounts = {
+      missing_genre: 0,
+      artist_fallback_only: 0,
+      remaster_year_suspected: 0,
+      missing_bpm: 0,
+      generic_tags_only: 0,
+      unparsed_title: 0,
+    };
+
+    const items = [];
+    const nasList = Array.isArray(nasTracks) && nasTracks.length > 0
+      ? nasTracks
+      : [...this.passports.entries()]
+          .filter(([id]) => !/^(ext-|external-|yt-|disc-|mb-)/.test(id))
+          .map(([id, p]) => ({ id, artist: p.artist, title: p.title, album: '', year: p.year, bpm: p.bpm }));
+
+    for (const song of nasList) {
+      const id = String(song?.id || '');
+      if (!id || /^(ext-|external-|yt-|disc-|mb-)/.test(id)) continue;
+      const p = this.getPassport(song);
+      if (!p) continue;
+      total++;
+
+      const warnings = Array.isArray(p.metadataWarnings) ? p.metadataWarnings : [];
+      for (const w of warnings) {
+        if (Object.prototype.hasOwnProperty.call(warningCounts, w)) warningCounts[w]++;
+      }
+
+      let bucket = 'complete';
+      if (p.confidence === 'low' || warnings.includes('missing_genre') || warnings.includes('unparsed_title') || warnings.includes('remaster_year_suspected') || warnings.includes('generic_tags_only')) {
+        bucket = 'needs_improvement';
+        needsImprovementCount++;
+      } else if (warnings.includes('artist_fallback_only') || p.confidence === 'medium') {
+        bucket = 'partial';
+        partialArtistFallbackCount++;
+      } else {
+        completeCount++;
+      }
+
+      if (filter !== 'all') {
+        if (filter === 'complete' && bucket !== 'complete') continue;
+        else if (filter === 'partial' && bucket !== 'partial') continue;
+        else if (filter === 'needs_improvement' && bucket !== 'needs_improvement') continue;
+        else if (Object.prototype.hasOwnProperty.call(warningCounts, filter) && !warnings.includes(filter)) continue;
+      }
+
+      if (search) {
+        const hay = `${p.artist || ''} ${p.title || ''} ${song.album || ''} ${(p.genres || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(search)) continue;
+      }
+
+      items.push({
+        id,
+        artist: p.artist || song.artist || '',
+        title: p.title || song.title || '',
+        album: song.album || '',
+        primaryGenre: p.genres?.[0] || '',
+        primaryMacro: p.primaryMacro || '',
+        genres: p.genres || [],
+        year: p.year || null,
+        bpm: p.bpm || null,
+        estimatedBpm: p.audioVector?.bpm || null,
+        scene: p.scene || 'global',
+        confidence: p.confidence || 'medium',
+        bucket,
+        metadataWarnings: warnings,
+        hasManualOverride: Boolean(this.manualOverrides.has(id)),
+        manualOverride: this.manualOverrides.get(id) || null,
+      });
+    }
+
+    // Sort worst anomalies first so actionable tracks appear at the top
+    items.sort((a, b) => {
+      const rank = { low: 0, medium: 1, high: 2 };
+      const rDiff = (rank[a.confidence] ?? 1) - (rank[b.confidence] ?? 1);
+      if (rDiff !== 0) return rDiff;
+      return (b.metadataWarnings.length - a.metadataWarnings.length) || a.artist.localeCompare(b.artist);
+    });
+
+    const pct = (n) => (total > 0 ? Math.round((n / total) * 1000) / 10 : 0);
+    return {
+      schemaVersion: PASSPORT_SCHEMA_VERSION,
+      totalTracks: total,
+      kpi: {
+        complete: { count: completeCount, percent: pct(completeCount) },
+        partial: { count: partialArtistFallbackCount, percent: pct(partialArtistFallbackCount) },
+        needsImprovement: { count: needsImprovementCount, percent: pct(needsImprovementCount) },
+      },
+      warningCounts,
+      filteredTotal: items.length,
+      offset,
+      limit,
+      items: items.slice(offset, offset + limit),
+    };
   }
 
   /**
@@ -1100,4 +1655,13 @@ class TrackCataloger {
   }
 }
 
-module.exports = { TrackCataloger };
+module.exports = {
+  TrackCataloger,
+  PASSPORT_SCHEMA_VERSION,
+  REMASTER_EDITION_RE,
+  isJunkRawTag,
+  estimateTrackEnergy,
+  estimateTrackValence,
+  estimateTrackElectronicity,
+  estimateTrackBpm,
+};

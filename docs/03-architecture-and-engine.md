@@ -46,18 +46,21 @@ UI / playerStore → audioService.ts → AutoBridge → SymMediaLibraryService (
 
 ### 175-Micro-Genre 3D Atlas (`data/genre_atlas.json` + `genre_matrix_3d.js`)
 - Each micro-genre (175 nodes total) lives in a continuous `[0, 1]^3` space with macro-family, normalized aliases, and weighted neighbor edges.
-- Queue traversal uses weighted shortest paths up to **3 hops** (`findShortestGenrePath`, `getReachableGenreNodes`, `getCloseNeighbors`).
-- Unknown or rare tags use `resolveGenreDescriptor` (deterministic token matching) and a 3D geometric fallback with inter-macro penalty (`0.28`) to prevent incoherent genre jumps.
+- **Universal Macro-Family Compatibility Matrix (`MACRO_COMPATIBILITY_MATRIX`):** enforces mathematical vetoes (`0.05–0.10`) between incompatible macro-families and soft bridges (`0.65–0.85`) between adjacent families across queue generation and discovery.
+- Queue traversal uses weighted shortest paths (`findShortestGenrePath`, `getReachableGenreNodes`, `getCloseNeighbors`) anchored within **2 hops** of the original seed.
+- Unknown or rare tags use `resolveGenreDescriptor` (deterministic token matching) and a 3D geometric fallback scaled by macro-family compatibility.
 
-### Multiplicative Veto Scoring & Bridge & Drift (`matrix_queue_engine.js`)
-Each candidate track is scored using a multiplicative veto formula:
+### Multiplicative Veto Scoring, Continuous Cursor & Isolated User Dossiers (`matrix_queue_engine.js`)
+Each candidate track is scored using a Track-First multiplicative veto formula (with no same-artist or direct-featuring bypass):
 
-$$\text{Score} = \text{Audio}^{0.45} \times \text{Genre}^{0.45} \times \text{EraLang}^{0.10}$$
+$$\text{Score} = \text{GenreMesh}^{0.45} \times \text{AudioSonic}^{0.35} \times \text{EraScene}^{0.20}$$
 
-- **Veto effect:** If any dimension collapses (e.g. incompatible genre = `0.15`), the total score collapses even if acoustic affinity is high.
-- **Quality floor:** Library NAS tracks must exceed `DEFAULT_MIN_NAS_SCORE` (`0.56`).
-- **Bridge & Drift:** When nearby tracks are scarce (`BRIDGE_SCARCITY_THRESHOLD = 2`), the cursor performs controlled transitions within `DEFAULT_DRIFT_LIMIT_HOPS = 3` hops while preserving close affinity (`BRIDGE_CLOSE_AFFINITY = 0.85`).
-- **Context & Deduplication Guards:** Automatic isolation of holiday, comedy, children's, Halloween, and soundtrack/classical contexts; deterministic canonical key normalization (`metadata_normalizer.js`) to prevent duplicates, live/remix variants, and cover bands.
+- **Veto effect:** If any dimension collapses (e.g. macro-family veto = `0.05–0.10`), the total score collapses even if acoustic affinity is high.
+- **Quality tiers & Clean Short Queues:** Library NAS tracks are evaluated in Tier A (`>= 0.56`) and Tier B (`>= 0.44`) without incoherent "salad" fallbacks.
+- **2-Hop Anchor & Uniform Cadence:** Tracks are anchored within `DEFAULT_DRIFT_LIMIT_HOPS = 2` hops of the seed, with uniform NAS:Discovery interleaving (`3:1` → `2:1` → `1:1`) and a strict `Hop=2` `AudioSonic` brake for heavy/rock edges.
+- **Isolated Multi-User Navidrome Dossiers:** Per-user `dislikes`, `rapidSkips`, `completions`, recent track anti-repeat, and micro-genre/era affinities are isolated via `resolveSafeUserProfilePath`. Weight scales from `0%` (cold-start) to a `±18%` mature tie-breaker that never overrides macro-family vetoes.
+- **Optional Upgrades (`audiomuse_client.js`, Time Capsule, 3D Transition Mix):** Opt-in AudioMuse-AI acoustic similarity directly boosts `AudioSonic` (zero overhead when unconfigured), plus `buildTimeCapsule` and `generateTransitionQueue`.
+- **Context & Deduplication Guards:** Automatic isolation of holiday, comedy, children's, Halloween, and soundtrack/classical contexts; deterministic canonical key normalization (`metadata_normalizer.js`) stripping remasters, live edits, and `(videoclip)` / `(official video)` / `(lyric video)` / `(official audio)` variants.
 
 ### DiscoveryGuard (`discovery_guard.js`)
 Protects external providers and keeps requests human-like:
@@ -71,19 +74,19 @@ Protects external providers and keeps requests human-like:
 - Immediate removal from disk and index on **quick skip** (`< 30s`), repeated skips, dislikes, TTL expiration, and LRU eviction.
 - Automatic `promoteToNas` flag when a discovered track is hearted or reaches at least 2 full plays.
 
-### Cataloger, Weekly Discovery & Web Dashboard
-- **`track_cataloger.js`:** Builds per-track 4-genre passports using MusicBrainz, Cover Art Archive, Deezer, and Last.fm.
+### Cataloger, Metadata Health & Web Dashboard
+- **`track_cataloger.js` (Schema v13, Track-First):** Strict `Track → Album → Artist` cascade with junk-tag filtering, high-identity genre priority over umbrella tags, anti-remaster original year resolution (`first-release-date` with artist-credit verification), continuous Audio/Mood vector (`energy`, `valence`, `electronicity`, `audioVector.bpm`), `confidence` + `metadataWarnings`, and persistent local overrides (`passport_overrides.json`).
 - **`weekly_discovery.js`:** Fetches and caches weekly playlists from ListenBrainz (JSPF) and Last.fm, supporting per-user overrides for multi-user Navidrome setups.
-- **`engine_config.js` + `public/`:** Manages atomic configuration (`engine_config.json`), `scrypt` admin authentication with 12h session tokens (including in-browser setup and password change), and the responsive dark Web Dashboard with **SVG QR generator (`taktis://connect`)**.
+- **`engine_config.js` + `public/`:** Manages atomic configuration (`engine_config.json`), `scrypt` admin authentication with 12h session tokens, and the responsive dark Web Dashboard with **Metadata Health** audit/re-enrich/local overrides, **Navidrome User Dossiers**, and **SVG QR generator (`taktis://connect`)**.
 
 ### Main REST Endpoints (`:4536`)
 | Group | Endpoint | Description |
 | :--- | :--- | :--- |
 | **System & Sync** | `GET /health`, `POST /api/sync`, `GET /api/nas-tracks`, `GET /api/catalog/status` | Engine status, library sync, and catalog index |
-| **3D Engine & Mixes** | `POST /api/recommendations/autoplay`, `GET /api/recommendations/hub`, `POST /api/mixes/{smart,daily,artist}`, `GET /api/bpm`, `GET /api/passport`, `GET /api/matrix/neighbors` | 3D queue generation, home hub, smart mixes, BPM search |
-| **Discovery & Feedback** | `GET /api/discovery/weekly`, `POST /api/discovery/impression`, `GET /api/discovery/diagnostics`, `POST /api/feedback/dislike` | Weekly discovery, local cache/guard diagnostics, dislikes |
+| **3D Engine & Mixes** | `POST /api/recommendations/autoplay`, `GET /api/recommendations/hub`, `POST /api/mixes/{smart,daily,artist,transition,time-capsule}`, `GET /api/bpm`, `GET /api/passport`, `GET /api/matrix/neighbors` | 3D queue generation, transition mix, time capsule, home hub |
+| **Discovery & Feedback** | `GET /api/discovery/weekly`, `POST /api/discovery/impression`, `GET /api/discovery/diagnostics`, `POST /api/feedback/dislike` | Weekly discovery, local cache/guard diagnostics, isolated dislikes |
 | **Connect, Jam & NTP** | `POST /api/connect/{heartbeat,claim,release,kick,command}`, `GET /api/connect/{devices,listen,watch}`, `POST /api/jam/*`, `GET /api/time`, `/api/shared-playlists/*` | Device remote control, NTP-synced Jam, shared playlists |
-| **Admin Dashboard** | `GET /`, `/api/dashboard/{auth/*,overview,config,test-subsonic,scan,discovery/refresh,discovery/users,cache/clear}` | Web admin UI, multi-user discovery overrides, and QR Code |
+| **Admin Dashboard** | `GET /`, `/api/dashboard/{auth/*,overview,config,test-subsonic,test-audiomuse,scan,discovery/refresh,discovery/users,cache/clear,metadata-health,metadata-health/reenrich,metadata-health/override,dossiers}` | Web admin UI, Metadata Health, User Dossiers, QR Code |
 
 ---
 

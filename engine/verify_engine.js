@@ -69,6 +69,18 @@ async function main() {
   const k1 = norm.buildCanonicalTrackKey('Daft Punk', 'One More Time (Radio Edit)');
   const k2 = norm.buildCanonicalTrackKey('Daft Punk', 'One More Time - 2021 Remaster');
   assert(k1.canonicalKey === k2.canonicalKey, `canonical dedup matches (${k1.canonicalKey})`);
+  const kVid1 = norm.buildCanonicalTrackKey('Daniele Silvestri', 'Salirò (videoclip)');
+  const kVid2 = norm.buildCanonicalTrackKey('Daniele Silvestri', 'Salirò');
+  const kVid3 = norm.buildCanonicalTrackKey('Daniele Silvestri', 'Salirò (Official Video)');
+  const kVid4 = norm.buildCanonicalTrackKey('Daniele Silvestri', 'Salirò (Lyric Video)');
+  const kVid5 = norm.buildCanonicalTrackKey('Daniele Silvestri', 'Salirò (Official Audio)');
+  assert(
+    kVid1.canonicalKey === kVid2.canonicalKey &&
+    kVid2.canonicalKey === kVid3.canonicalKey &&
+    kVid3.canonicalKey === kVid4.canonicalKey &&
+    kVid4.canonicalKey === kVid5.canonicalKey,
+    `videoclip/video/audio variant dedup matches (${kVid1.canonicalKey})`
+  );
 
   console.log('\n=== 4. Matrix Queue Engine End-to-End Scenarios ===');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taktis-verify-'));
@@ -210,6 +222,39 @@ async function main() {
     enableDiscovery: true,
   });
   assert(!qMetal.some((t) => /walk off the earth|hey ya/i.test(`${t.artist} ${t.title}`)), 'Metal queue never injects Walk Off the Earth - Hey Ya!');
+
+  // 5. Time Capsule, 3D Transition Mix & AudioMuse-AI Opt-In Checks
+  const { generateTransitionQueue, buildTimeCapsule } = require('./matrix_queue_engine');
+  const { fetchAudioMuseSimilar } = require('./audiomuse_client');
+
+  const amEmpty = await fetchAudioMuseSimilar({ baseUrl: '', artist: 'Daft Punk', title: 'One More Time' });
+  assert(amEmpty instanceof Map && amEmpty.size === 0, 'AudioMuse-AI opt-in is instant no-op when unconfigured');
+
+  const transitionRes = generateTransitionQueue({
+    seedA: library[0],
+    seedB: library[10],
+    count: 5,
+    nasTracks: library,
+    cataloger,
+    normalizeText: (s) => String(s || '').toLowerCase(),
+    getPrimaryArtist: (s) => String(s || '').toLowerCase(),
+  });
+  assert(transitionRes.ok && transitionRes.tracks.length >= 3, '3D Transition Mix (A -> B) builds multi-step bridge');
+  assert(new Set(transitionRes.tracks.map((t) => t.id)).size === transitionRes.tracks.length, '3D Transition Mix has zero duplicates');
+
+  const oldDate = new Date(Date.now() - 120 * 86400000).toISOString();
+  const recentDate = new Date(Date.now() - 5 * 86400000).toISOString();
+  const tcRes = buildTimeCapsule({
+    nasTracks: [
+      { id: 'tc-old-fav', artist: 'Artist A', title: 'Forgotten Hit', playCount: 12, played: oldDate },
+      { id: 'tc-recent-fav', artist: 'Artist B', title: 'Fresh Hit', playCount: 20, played: recentDate },
+      { id: 'tc-low-plays', artist: 'Artist C', title: 'Barely Played', playCount: 1, played: oldDate },
+    ],
+    minPlays: 5,
+    minDays: 90,
+    count: 10,
+  });
+  assert(tcRes.tracks.length === 1 && tcRes.tracks[0].id === 'tc-old-fav', 'Time Capsule selects only old high-play tracks (>90d, >=5 plays)');
 
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
 

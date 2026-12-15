@@ -1,19 +1,22 @@
 :root {
-  --bg: #0b0d12;
-  --surface: #131722;
-  --surface-2: #191f2e;
-  --border: #252d40;
-  --text: #eef2ff;
+  --bg: #09090d;
+  --surface: #121218;
+  --surface-2: #1a1a23;
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #f8fafc;
   --muted: #94a3b8;
-  --amber: #f59e0b;
-  --amber-soft: rgba(245, 158, 11, 0.16);
+  --accent: #e11d48;
+  --accent-hover: #f43f5e;
+  --accent-soft: rgba(225, 29, 72, 0.16);
+  --amber: #e11d48;
+  --amber-soft: rgba(225, 29, 72, 0.16);
   --green: #10b981;
   --green-soft: rgba(16, 185, 129, 0.16);
   --violet: #8b5cf6;
   --violet-soft: rgba(139, 92, 246, 0.16);
   --red: #ef4444;
   --red-soft: rgba(239, 68, 68, 0.16);
-  --radius: 14px;
+  --radius: 16px;
 }
 
 * {
@@ -23,8 +26,8 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.08), transparent 40%),
-              radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.08), transparent 45%),
+  background: radial-gradient(circle at top right, rgba(225, 29, 72, 0.08), transparent 42%),
+              radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.07), transparent 45%),
               var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -60,18 +63,24 @@ html, body {
   margin-bottom: 14px;
 }
 
-.brand-icon {
+.brand-icon,
+.brand-logo {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--amber), #f97316);
-  color: #0b0d12;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 4px 16px rgba(225, 29, 72, 0.28);
+}
+
+.brand-icon {
+  background: var(--accent);
+  color: #ffffff;
   font-weight: 900;
   font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
 }
 
 .brand-title {
@@ -103,7 +112,38 @@ html, body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  margin-bottom: 14px;
+}
+
+.tab-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 18px;
+}
+
+.tab-pill {
+  background: #1a1b23;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tab-pill:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.tab-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
 }
 
 .topbar-meta {
@@ -266,7 +306,8 @@ label {
 
 input[type="text"],
 input[type="password"],
-input[type="url"] {
+input[type="url"],
+input[type="number"] {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -314,8 +355,11 @@ button:disabled {
 }
 
 .btn-primary {
-  background: var(--amber);
-  color: #0b0d12;
+  background: var(--accent);
+  color: #ffffff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .btn-secondary {
@@ -481,4 +525,118 @@ button:disabled {
   font-weight: 600;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   z-index: 9999;
+}
+
+/* Metadata Health & Navidrome User Dossiers */
+.health-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.health-toolbar input[type="search"] {
+  flex: 1 1 200px;
+}
+.health-select {
+  background: var(--bg-soft, #141418);
+  color: var(--text, #f5f5f7);
+  border: 1px solid var(--border, rgba(255,255,255,0.12));
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.health-list {
+  max-height: 420px;
+  overflow-y: auto;
+}
+.health-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+}
+.health-row:last-child { border-bottom: none; }
+.health-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+  flex: 1 1 300px;
+}
+.health-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.badge-warn {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.16);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: #fca5a5;
+}
+.badge-ok {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
+.badge-ov {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+}
+.health-hint {
+  font-size: 11.5px;
+  color: var(--muted, #a1a1aa);
+}
+.health-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.override-panel {
+  background: rgba(220, 38, 38, 0.06);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 10px;
+  padding: 12px;
+}
+.override-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.dossiers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.dossier-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border, rgba(255,255,255,0.09));
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dossier-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dossier-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
 }

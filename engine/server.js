@@ -20,7 +20,8 @@ const { URL, URLSearchParams } = require('url');
 const genreMatrix3D = require('./genre_matrix_3d');
 const metadataNormalizer = require('./metadata_normalizer');
 const { TrackCataloger } = require('./track_cataloger');
-const { generateMatrixQueue } = require('./matrix_queue_engine');
+const { generateMatrixQueue, generateTransitionQueue, buildTimeCapsule } = require('./matrix_queue_engine');
+const { fetchAudioMuseSimilar, testAudioMuseConnection } = require('./audiomuse_client');
 const { DiscoveryCache } = require('./discovery_cache');
 const { DiscoveryGuard } = require('./discovery_guard');
 const { EngineConfigManager } = require('./engine_config');
@@ -167,37 +168,126 @@ function scheduleQueuedJsonWrite(filePath, payloadObj) {
 }
 
 function getUserTasteProfile(username) {
-  if (!username) return userTasteProfile;
+  if (!username) return ensureDossierFields(userTasteProfile, sanitizeUsername(SUBSONIC_USER) || 'admin');
   const cleanUser = sanitizeUsername(username);
   if (!cleanUser) {
     console.warn(`[Taktis Engine] Rejected unsafe username: ${String(username).slice(0, 32)}`);
     return null;
   }
   if (isAdminUsername(cleanUser)) {
-    return userTasteProfile;
+    return ensureDossierFields(userTasteProfile, cleanUser);
   }
   if (memoryUserProfiles.has(cleanUser)) {
-    return memoryUserProfiles.get(cleanUser);
+    return ensureDossierFields(memoryUserProfiles.get(cleanUser), cleanUser);
   }
   const profPath = resolveSafeUserProfilePath(cleanUser);
   if (fs.existsSync(profPath)) {
     try {
-      const data = JSON.parse(fs.readFileSync(profPath, 'utf8'));
+      const data = ensureDossierFields(JSON.parse(fs.readFileSync(profPath, 'utf8')), cleanUser);
       memoryUserProfiles.set(cleanUser, data);
       return data;
     } catch {}
   }
-  // Virgin Profile (Cold-Start Zero)
+  // Virgin Profile (Cold-Start Zero — isolated per Navidrome username)
   const virginProfile = {
     username: cleanUser,
     artistAffinities: {},
     trackAffinities: {},
+    genreAffinities: {},
+    eraAffinities: {},
+    dislikes: {},
+    rapidSkips: {},
+    completions: {},
+    totalCompletions: 0,
     recentArtists: [],
+    recentTrackIds: [],
     totalScrobbles: 0,
     fetchedAt: new Date().toISOString()
   };
   memoryUserProfiles.set(cleanUser, virginProfile);
   return virginProfile;
+}
+
+function ensureDossierFields(prof, username = '') {
+  if (!prof || typeof prof !== 'object') return prof;
+  if (!prof.username && username) prof.username = username;
+  if (!prof.artistAffinities) prof.artistAffinities = {};
+  if (!prof.trackAffinities) prof.trackAffinities = {};
+  if (!prof.genreAffinities) prof.genreAffinities = {};
+  if (!prof.eraAffinities) prof.eraAffinities = {};
+  if (!prof.dislikes) prof.dislikes = {};
+  if (!prof.rapidSkips) prof.rapidSkips = {};
+  if (!prof.completions) prof.completions = {};
+  if (typeof prof.totalCompletions !== 'number') prof.totalCompletions = 0;
+  if (!Array.isArray(prof.recentArtists)) prof.recentArtists = [];
+  if (!Array.isArray(prof.recentTrackIds)) prof.recentTrackIds = [];
+  if (typeof prof.totalScrobbles !== 'number') prof.totalScrobbles = 0;
+  return prof;
+}
+
+function listUserDossiers() {
+  const byUser = new Map();
+  try {
+    if (fs.existsSync(USER_PROFILES_DIR)) {
+      const files = fs.readdirSync(USER_PROFILES_DIR).filter((f) => f.endsWith('.json'));
+      for (const f of files) {
+        const rawName = f.slice(0, -5);
+        if (!rawName || rawName.startsWith('_')) continue;
+        const clean = sanitizeUsername(rawName);
+        if (!clean) continue;
+        try {
+          const pPath = resolveSafeUserProfilePath(clean);
+          const data = JSON.parse(fs.readFileSync(pPath, 'utf8'));
+          if (data && typeof data === 'object') byUser.set(clean, ensureDossierFields(data, clean));
+        } catch {}
+      }
+    }
+  } catch {}
+  for (const [u, prof] of memoryUserProfiles.entries()) {
+    if (u && prof) byUser.set(u, ensureDossierFields(prof, u));
+  }
+  const adminUser = sanitizeUsername(SUBSONIC_USER);
+  if (adminUser && userTasteProfile && !byUser.has(adminUser)) {
+    byUser.set(adminUser, ensureDossierFields(userTasteProfile, adminUser));
+  }
+
+  const dossiers = [];
+  for (const [username, prof] of byUser.entries()) {
+    const scrobbles = Number(prof.totalScrobbles || 0);
+    const completions = Number(prof.totalCompletions || 0);
+    const gEntries = Object.entries(prof.genreAffinities || {})
+      .filter(([, v]) => typeof v === 'number' && v > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([genre, score]) => ({ genre, score: Math.round(score * 100) / 100 }));
+    const eEntries = Object.entries(prof.eraAffinities || {})
+      .filter(([, v]) => typeof v === 'number' && v > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([decade, score]) => ({ decade, score: Math.round(score * 100) / 100 }));
+    const effectiveListens = Math.max(
+      scrobbles + completions,
+      Object.keys(prof.artistAffinities || {}).length * 3 +
+        Object.keys(prof.trackAffinities || {}).length * 2 +
+        Object.keys(prof.genreAffinities || {}).length * 2
+    );
+    const maturity = effectiveListens > 0 ? Math.min(1.0, Math.log10(1 + effectiveListens) / 2.5) : 0;
+    dossiers.push({
+      username,
+      totalListens: scrobbles,
+      totalCompletions: completions,
+      maturity: Math.round(maturity * 100) / 100,
+      tieBreakerWeightPct: Math.round(maturity * 18),
+      topGenres: gEntries,
+      topEras: eEntries,
+      dislikesCount: Object.keys(prof.dislikes || {}).length,
+      rapidSkipsCount: Object.keys(prof.rapidSkips || {}).length,
+      recentTracksCount: Array.isArray(prof.recentTrackIds) ? prof.recentTrackIds.length : 0,
+      lastActive: prof.lastActive || prof.fetchedAt || null,
+    });
+  }
+  dossiers.sort((a, b) => (b.totalListens - a.totalListens) || a.username.localeCompare(b.username));
+  return dossiers;
 }
 
 function saveUserProfile(username, profile) {
@@ -228,18 +318,14 @@ function recordUserListen(username, song, isManual = true) {
   if (!username || !song || !song.artist) return;
   const cleanUser = sanitizeUsername(username);
   if (!cleanUser) return;
-  const prof = getUserTasteProfile(cleanUser);
+  const prof = ensureDossierFields(getUserTasteProfile(cleanUser), cleanUser);
   if (!prof) return;
 
   const artKey = getPrimaryArtist(song.artist);
   const normTitle = normalizeText(song.title || '');
   const trackSig = `${artKey}:${normTitle}`;
 
-  if (!prof.artistAffinities) prof.artistAffinities = {};
-  if (!prof.trackAffinities) prof.trackAffinities = {};
-  if (!Array.isArray(prof.recentArtists)) prof.recentArtists = [];
-
-  const weight = isManual ? 1.0 : 0.3;
+  const weight = isManual ? 1.0 : 0.45;
 
   if (!prof.artistAffinities[artKey]) {
     prof.artistAffinities[artKey] = { affinity: 0.1, count: 0 };
@@ -252,6 +338,30 @@ function recordUserListen(username, song, isManual = true) {
   }
   prof.trackAffinities[trackSig].count = (prof.trackAffinities[trackSig].count || 0) + 1;
   prof.trackAffinities[trackSig].affinity = Math.min(1.0, prof.trackAffinities[trackSig].affinity + (0.08 * weight));
+
+  // Track completions & per-user micro-genre/era affinities (strictly isolated per Navidrome user)
+  prof.completions[trackSig] = (Number(prof.completions[trackSig]) || 0) + 1;
+  if (song.id) {
+    prof.completions[String(song.id)] = (Number(prof.completions[String(song.id)]) || 0) + 1;
+    prof.recentTrackIds = [String(song.id), ...prof.recentTrackIds.filter((x) => x !== String(song.id))].slice(0, 80);
+  }
+  prof.totalCompletions = (prof.totalCompletions || 0) + 1;
+
+  try {
+    const cat = ensureTrackCataloger();
+    const p = cat ? cat.getPassport(song) : null;
+    if (p && Array.isArray(p.genres)) {
+      const g1 = p.genres[0];
+      const g2 = p.genres[1];
+      if (g1) prof.genreAffinities[g1] = Math.min(1.0, (Number(prof.genreAffinities[g1]) || 0) + 0.08 * weight);
+      if (g2) prof.genreAffinities[g2] = Math.min(1.0, (Number(prof.genreAffinities[g2]) || 0) + 0.04 * weight);
+    }
+    const y = Number(p?.year || song.year || 0);
+    if (y >= 1920) {
+      const decKey = `${Math.floor(y / 10) * 10}s`;
+      prof.eraAffinities[decKey] = Math.min(1.0, (Number(prof.eraAffinities[decKey]) || 0) + 0.06 * weight);
+    }
+  } catch {}
 
   prof.recentArtists = [artKey, ...prof.recentArtists.filter((a) => a !== artKey)].slice(0, 30);
   prof.totalScrobbles = (prof.totalScrobbles || 0) + 1;
@@ -3360,10 +3470,9 @@ async function resolveDeezerDiscoveryTrack(artist, title, opts = {}) {
           (Array.isArray(catP.sources) && catP.sources.length > 0);
         if (hasRealCatGenres) {
           resolvedGenres = catP.genres;
-        } else if (Array.isArray(opts.seedGenres) && opts.seedGenres.length > 0) {
-          resolvedGenres = opts.seedGenres;
         }
       }
+      // Track-First Discovery: NEVER inherit seedGenres or fake seedYear!
       const rawTrack = {
         id: match.id,
         title: match.title || title,
@@ -3373,7 +3482,7 @@ async function resolveDeezerDiscoveryTrack(artist, title, opts = {}) {
         coverArt: match.coverArt || match.id,
         contentType: 'audio/mpeg',
         suffix: 'mp3',
-        year: match.year || opts.year || opts.seedYear || undefined,
+        year: match.year || opts.year || undefined,
         bpm: opts.bpm || undefined,
         genres: resolvedGenres,
         scene: opts.scene || 'global',
@@ -3976,6 +4085,16 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
   // 2.5 Taktis Engine 3.0 — 3D Micro-Genre Matrix Walk Engine (Per-Track 4-Genre Passports)
   if (cat && nasTracks.length > 0) {
     try {
+      const effCfg = engineConfig.getEffectiveConfig();
+      const audioMuseSimMap = effCfg.audioMuseUrl
+        ? await fetchAudioMuseSimilar({
+            baseUrl: effCfg.audioMuseUrl,
+            artist: seedSong.artist,
+            title: seedSong.title,
+            limit: 50,
+            timeoutMs: 600,
+          })
+        : null;
       const matrixQueue = await generateMatrixQueue({
         seedSong,
         seedPassportPrefetched,
@@ -3985,6 +4104,8 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
         recentHistory,
         trajectoryMode,
         clientUser: cleanClientUser,
+        audioMuseSimMap,
+        audioMuseWeight: effCfg.audioMuseWeight,
         nasTracks,
         cataloger: cat,
         lastFmData,
@@ -5324,6 +5445,21 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/dashboard/test-audiomuse' && req.method === 'POST') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      const body = await readRequestBody(req);
+      const eff = engineConfig.getEffectiveConfig();
+      const rawUrl = String(body?.audioMuseUrl || eff.audioMuseUrl || '').trim();
+      const result = await testAudioMuseConnection(rawUrl);
+      res.writeHead(result.ok ? 200 : 400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
     if (pathname === '/api/dashboard/test-subsonic' && req.method === 'POST') {
       if (!isAuthorizedAdminRequest(req)) {
         res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -5450,6 +5586,109 @@ const server = http.createServer(async (req, res) => {
         freedBytes,
         pruneSummary,
         cache: discoveryCache.getStats(),
+      }));
+      return;
+    }
+
+    // Dashboard: Metadata Health Report (read-only NAS tag audit + anomaly filters)
+    if (pathname === '/api/dashboard/metadata-health' && req.method === 'GET') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      const cat = ensureTrackCataloger();
+      const filter = urlObj.searchParams.get('filter') || 'all';
+      const search = urlObj.searchParams.get('search') || '';
+      const limit = Number(urlObj.searchParams.get('limit') || 60);
+      const offset = Number(urlObj.searchParams.get('offset') || 0);
+      const report = cat
+        ? cat.getMetadataHealthReport(nasTracks, { filter, search, limit, offset })
+        : { totalTracks: 0, kpi: { complete: { count: 0, percent: 0 }, partial: { count: 0, percent: 0 }, needsImprovement: { count: 0, percent: 0 } }, warningCounts: {}, filteredTotal: 0, items: [] };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        ok: true,
+        ...report,
+        availableGenres: genreMatrix3D.ALL_GENRE_IDS,
+      }));
+      return;
+    }
+
+    // Dashboard: 1-click Re-enrich single track passport
+    if (pathname === '/api/dashboard/metadata-health/reenrich' && req.method === 'POST') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      try {
+        const body = await readRequestBody(req);
+        const trackId = String(body.trackId || '').trim();
+        const cat = ensureTrackCataloger();
+        const song = nasTracks.find((t) => String(t.id) === trackId) || (cat?.passports?.get(trackId) ? {
+          id: trackId,
+          artist: cat.passports.get(trackId).artist,
+          title: cat.passports.get(trackId).title,
+          year: cat.passports.get(trackId).year,
+          bpm: cat.passports.get(trackId).bpm,
+        } : null);
+        if (!cat || !song) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Track not found' }));
+          return;
+        }
+        const passport = await cat.reEnrichTrack(song);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, passport }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: err?.message || 'Re-enrich failed' }));
+      }
+      return;
+    }
+
+    // Dashboard: Local Engine Manual Override (primaryGenre, year, scene — never modifies NAS audio files)
+    if (pathname === '/api/dashboard/metadata-health/override' && req.method === 'POST') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      try {
+        const body = await readRequestBody(req);
+        const trackId = String(body.trackId || '').trim();
+        const cat = ensureTrackCataloger();
+        if (!cat || !trackId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Missing trackId' }));
+          return;
+        }
+        const song = nasTracks.find((t) => String(t.id) === trackId) || null;
+        const passport = cat.setManualOverride(trackId, {
+          primaryGenre: body.primaryGenre,
+          year: body.year,
+          scene: body.scene,
+        }, song);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, passport }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: err?.message || 'Override failed' }));
+      }
+      return;
+    }
+
+    // Dashboard: Navidrome Multi-User Dossiers summary
+    if (pathname === '/api/dashboard/dossiers' && req.method === 'GET') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        ok: true,
+        dossiers: listUserDossiers(),
       }));
       return;
     }
@@ -5654,11 +5893,30 @@ const server = http.createServer(async (req, res) => {
             recordNegativePenalty(String(data.trackId), 2, cleanUser);
           }
           if (cleanUser) {
-            const uProf = getUserTasteProfile(cleanUser);
-            if (uProf && uProf.artistAffinities && rArt) {
+            const uProf = ensureDossierFields(getUserTasteProfile(cleanUser), cleanUser);
+            if (uProf) {
+              const tSig = data.trackTitle ? `${rArt}:${normalizeText(data.trackTitle)}` : '';
+              if (data.isSkip) {
+                if (tSig) uProf.rapidSkips[tSig] = (Number(uProf.rapidSkips[tSig]) || 0) + 1;
+                if (data.trackId) uProf.rapidSkips[String(data.trackId)] = (Number(uProf.rapidSkips[String(data.trackId)]) || 0) + 1;
+              } else {
+                const nowIso = new Date().toISOString();
+                if (tSig) uProf.dislikes[tSig] = nowIso;
+                if (data.trackId) uProf.dislikes[String(data.trackId)] = nowIso;
+                if (rArt && !data.trackTitle && !data.trackId) uProf.dislikes[rArt] = nowIso;
+              }
               if (uProf.artistAffinities[rArt]) {
                 uProf.artistAffinities[rArt].affinity = Math.max(0, uProf.artistAffinities[rArt].affinity - 0.20);
               }
+              try {
+                const cat = ensureTrackCataloger();
+                const p = cat && data.trackId ? cat.passports.get(String(data.trackId)) : null;
+                if (p?.genres?.[0]) {
+                  const g1 = p.genres[0];
+                  uProf.genreAffinities[g1] = Math.max(-1.0, (Number(uProf.genreAffinities[g1]) || 0) - (data.isSkip ? 0.08 : 0.16));
+                }
+              } catch {}
+              uProf.lastActive = new Date().toISOString();
               saveUserProfile(cleanUser, uProf);
             }
           }
@@ -6111,6 +6369,65 @@ const server = http.createServer(async (req, res) => {
       const queue = await generateAutoplayQueue(seedSong, count, excludeIds, enableDisc, recentHistory, trajectoryMode, clientUser, discoveryContext);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ seed: seedSong, queue, count: queue.length }));
+      return;
+    }
+
+    // 4b. Time Capsule ("Rediscover Forgotten Favorites")
+    if (pathname === '/api/recommendations/time-capsule') {
+      let bodyData = {};
+      if (req.method === 'POST') {
+        bodyData = await readRequestBody(req);
+      }
+      if (nasTracks.length === 0) await syncNasTracks();
+      const effCfg = engineConfig.getEffectiveConfig();
+      const minPlays = Number(bodyData.minPlays ?? reqUrl.searchParams.get('minPlays') ?? effCfg.timeCapsuleMinPlays);
+      const minDays = Number(bodyData.minDays ?? reqUrl.searchParams.get('minDays') ?? effCfg.timeCapsuleMinDays);
+      const count = parseInt(bodyData.count || reqUrl.searchParams.get('count') || '25', 10);
+      const excludeList = [
+        ...(Array.isArray(bodyData.excludeTrackIds) ? bodyData.excludeTrackIds : []),
+        ...(reqUrl.searchParams.get('excludeIds') || '').split(',').filter(Boolean),
+      ];
+      const result = buildTimeCapsule({
+        nasTracks,
+        minPlays,
+        minDays,
+        count,
+        excludeIds: new Set(excludeList),
+        getPrimaryArtist,
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
+    // 4c. 3D Transition Mix (Track A -> Track B)
+    if (pathname === '/api/recommendations/transition' && req.method === 'POST') {
+      const bodyData = await readRequestBody(req);
+      if (nasTracks.length === 0) await syncNasTracks();
+      const cat = getOrInitCataloger();
+      const idA = bodyData.seedTrackIdA || bodyData.trackIdA || bodyData.seedA?.id;
+      const idB = bodyData.seedTrackIdB || bodyData.trackIdB || bodyData.seedB?.id;
+      const seedA = (idA && nasTracks.find((t) => t.id === idA)) || bodyData.seedA || null;
+      const seedB = (idB && nasTracks.find((t) => t.id === idB)) || bodyData.seedB || null;
+      if (!seedA || !seedB) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Both seedA and seedB tracks are required' }));
+        return;
+      }
+      const count = parseInt(bodyData.count || '12', 10);
+      const excludeIds = new Set(Array.isArray(bodyData.excludeTrackIds) ? bodyData.excludeTrackIds : []);
+      const result = generateTransitionQueue({
+        seedA,
+        seedB,
+        count,
+        excludeIds,
+        nasTracks,
+        cataloger: cat,
+        normalizeText,
+        getPrimaryArtist,
+      });
+      res.writeHead(result.ok ? 200 : 400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
       return;
     }
 

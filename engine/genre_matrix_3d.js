@@ -20,6 +20,115 @@ const path = require('path');
 
 const GENRE_ATLAS_PATH = path.join(__dirname, 'data', 'genre_atlas.json');
 const DIFF_MACRO_PENALTY = 0.28;
+const MACRO_VETO_THRESHOLD = 0.20;
+
+/**
+ * Universal Macro-Family Compatibility Matrix (symmetric).
+ *   - Same macro: 1.00
+ *   - Soft bridges between adjacent families: 0.65 .. 0.85
+ *   - Mathematical veto between incompatible families: 0.05 .. 0.10
+ * Replaces per-genre `if` patches across queue & discovery engines.
+ */
+const MACRO_COMPATIBILITY_MATRIX = {
+  blues: {
+    blues: 1.0, rock: 0.80, 'funk-soul': 0.82, jazz: 0.80, italian: 0.72, indie: 0.65,
+    pop: 0.10, electronic: 0.07, hiphop: 0.08, metal: 0.09, latin: 0.10, classical: 0.10, comedy: 0.06, specialty: 0.05,
+  },
+  classical: {
+    classical: 1.0, jazz: 0.65,
+    blues: 0.10, indie: 0.10, rock: 0.10, pop: 0.08, electronic: 0.08, 'funk-soul': 0.08,
+    hiphop: 0.06, metal: 0.07, latin: 0.08, italian: 0.10, comedy: 0.05, specialty: 0.05,
+  },
+  comedy: {
+    comedy: 1.0,
+    blues: 0.06, classical: 0.05, electronic: 0.06, 'funk-soul': 0.06, hiphop: 0.06,
+    indie: 0.06, italian: 0.08, jazz: 0.05, latin: 0.06, metal: 0.06, pop: 0.08, rock: 0.06, specialty: 0.05,
+  },
+  electronic: {
+    electronic: 1.0, pop: 0.82, indie: 0.76, 'funk-soul': 0.72, hiphop: 0.68, latin: 0.65,
+    rock: 0.10, metal: 0.08, blues: 0.07, classical: 0.08, jazz: 0.10, italian: 0.65, comedy: 0.06, specialty: 0.05,
+  },
+  'funk-soul': {
+    'funk-soul': 1.0, blues: 0.82, jazz: 0.82, pop: 0.78, hiphop: 0.75, electronic: 0.72,
+    latin: 0.70, rock: 0.68, indie: 0.68, italian: 0.72,
+    metal: 0.07, classical: 0.08, comedy: 0.06, specialty: 0.05,
+  },
+  hiphop: {
+    hiphop: 1.0, 'funk-soul': 0.75, pop: 0.70, electronic: 0.68, latin: 0.70,
+    italian: 0.09, rock: 0.09, indie: 0.10, metal: 0.09, blues: 0.08, jazz: 0.65, classical: 0.06, comedy: 0.06, specialty: 0.05,
+  },
+  indie: {
+    indie: 1.0, rock: 0.85, pop: 0.84, electronic: 0.76, italian: 0.74, 'funk-soul': 0.68, blues: 0.65,
+    metal: 0.10, hiphop: 0.10, latin: 0.10, jazz: 0.65, classical: 0.10, comedy: 0.06, specialty: 0.05,
+  },
+  italian: {
+    italian: 1.0, pop: 0.78, indie: 0.74, blues: 0.72, 'funk-soul': 0.72, rock: 0.70,
+    electronic: 0.65, latin: 0.65, jazz: 0.65,
+    hiphop: 0.09, metal: 0.07, classical: 0.10, comedy: 0.08, specialty: 0.05,
+  },
+  jazz: {
+    jazz: 1.0, 'funk-soul': 0.82, blues: 0.80, latin: 0.72, classical: 0.65, hiphop: 0.65, indie: 0.65, italian: 0.65,
+    rock: 0.10, pop: 0.10, electronic: 0.10, metal: 0.06, comedy: 0.05, specialty: 0.05,
+  },
+  latin: {
+    latin: 1.0, pop: 0.78, 'funk-soul': 0.70, jazz: 0.72, hiphop: 0.70, electronic: 0.65, italian: 0.65,
+    rock: 0.09, indie: 0.10, metal: 0.05, blues: 0.10, classical: 0.08, comedy: 0.06, specialty: 0.05,
+  },
+  metal: {
+    metal: 1.0, rock: 0.80,
+    pop: 0.07, electronic: 0.08, hiphop: 0.09, 'funk-soul': 0.07, jazz: 0.06, blues: 0.09,
+    latin: 0.05, italian: 0.07, indie: 0.10, classical: 0.07, comedy: 0.06, specialty: 0.05,
+  },
+  pop: {
+    pop: 1.0, indie: 0.84, electronic: 0.82, 'funk-soul': 0.78, latin: 0.78, italian: 0.78,
+    hiphop: 0.70, rock: 0.68,
+    metal: 0.07, blues: 0.10, jazz: 0.10, classical: 0.08, comedy: 0.08, specialty: 0.05,
+  },
+  rock: {
+    rock: 1.0, indie: 0.85, metal: 0.80, blues: 0.80, italian: 0.70, 'funk-soul': 0.68, pop: 0.68,
+    electronic: 0.10, hiphop: 0.09, latin: 0.09, jazz: 0.10, classical: 0.10, comedy: 0.06, specialty: 0.05,
+  },
+  specialty: {
+    specialty: 1.0,
+    blues: 0.05, classical: 0.05, comedy: 0.05, electronic: 0.05, 'funk-soul': 0.05, hiphop: 0.05,
+    indie: 0.05, italian: 0.05, jazz: 0.05, latin: 0.05, metal: 0.05, pop: 0.05, rock: 0.05,
+  },
+};
+
+const SONIC_MACRO_OVERRIDES = {
+  'italian-hiphop': 'hiphop',
+  'italian-trap': 'hiphop',
+  'italian-rock': 'rock',
+  'italian-glam-rock': 'rock',
+  'italian-funk': 'funk-soul',
+};
+
+function getGenreMacro(genreOrSlug) {
+  if (!genreOrSlug) return 'other';
+  const desc = resolveGenreDescriptor(String(genreOrSlug));
+  const slug = desc?.slug || String(genreOrSlug);
+  if (SONIC_MACRO_OVERRIDES[slug]) return SONIC_MACRO_OVERRIDES[slug];
+  return String(desc?.macro || GENRE_NODES[genreOrSlug]?.macro || 'other').toLowerCase();
+}
+
+function getMacroCompatibility(macroA, macroB) {
+  const a = String(macroA || '').toLowerCase();
+  const b = String(macroB || '').toLowerCase();
+  if (!a || !b) return 0.5;
+  if (a === b) return 1.0;
+  const rowA = MACRO_COMPATIBILITY_MATRIX[a];
+  if (rowA && typeof rowA[b] === 'number') return rowA[b];
+  const rowB = MACRO_COMPATIBILITY_MATRIX[b];
+  if (rowB && typeof rowB[a] === 'number') return rowB[a];
+  return 0.10;
+}
+
+function isMacroVetoed(gA, gB) {
+  const mA = getGenreMacro(gA);
+  const mB = getGenreMacro(gB);
+  if (mA === 'other' || mB === 'other') return false;
+  return getMacroCompatibility(mA, mB) <= MACRO_VETO_THRESHOLD;
+}
 
 function loadGenreAtlas() {
   const raw = JSON.parse(fs.readFileSync(GENRE_ATLAS_PATH, 'utf8'));
@@ -748,34 +857,41 @@ function getGenreProximity(gA, gB) {
 
   if (descA.isExactNode && descB.isExactNode) {
     if (descA.slug === descB.slug) return 1.0;
-    if (descA.macro === 'specialty' || descB.macro === 'specialty') return 0.0;
+    if (descA.macro === 'specialty' || descB.macro === 'specialty') return 0.05;
+
+    const macroCompat = getMacroCompatibility(descA.macro, descB.macro);
+    if (macroCompat <= MACRO_VETO_THRESHOLD) {
+      // Universal mathematical veto between incompatible macro-families (0.05..0.10)
+      return macroCompat;
+    }
 
     const graphScore = PATH_AFFINITY.get(descA.slug)?.best?.get(descB.slug) || 0.0;
     const coordSim = compute3DCoordSimilarity(descA.coords, descB.coords);
 
     if (graphScore > 0) {
-      return Math.min(1.0, graphScore * 0.85 + coordSim * 0.15);
+      const rawSim = Math.min(1.0, graphScore * 0.85 + coordSim * 0.15);
+      return descA.macro === descB.macro ? rawSim : Math.min(rawSim, rawSim * (0.35 + 0.65 * macroCompat));
     }
 
-    // Fallback 3D when disconnected (> 3 hops): apply fixed penalty if macro differs
+    // Fallback 3D when disconnected (> 3 hops): scaled by universal macro compatibility
     if (descA.macro !== descB.macro) {
-      return Math.max(0.05, Math.min(0.45, coordSim - DIFF_MACRO_PENALTY));
+      return Math.max(0.05, Math.min(0.65, coordSim * macroCompat));
     }
-    return Math.max(0.10, Math.min(0.60, coordSim));
+    return Math.max(0.15, Math.min(0.65, coordSim));
   }
 
   // Unknown / compound genre matched via token-matching
-  if (descA.macros.has('specialty') || descB.macros.has('specialty')) return 0.0;
+  if (descA.macros.has('specialty') || descB.macros.has('specialty')) return 0.05;
   const coordSim = compute3DCoordSimilarity(descA.coords, descB.coords);
-  let sharesMacro = false;
-  for (const m of descA.macros) {
-    if (descB.macros.has(m)) {
-      sharesMacro = true;
-      break;
+  let bestMacroCompat = 0.05;
+  for (const mA of descA.macros) {
+    for (const mB of descB.macros) {
+      const mc = getMacroCompatibility(mA, mB);
+      if (mc > bestMacroCompat) bestMacroCompat = mc;
     }
   }
-  const adjusted = sharesMacro ? coordSim : (coordSim - DIFF_MACRO_PENALTY);
-  return Math.max(0.05, Math.min(0.85, adjusted));
+  if (bestMacroCompat <= MACRO_VETO_THRESHOLD) return bestMacroCompat;
+  return Math.max(0.05, Math.min(0.85, coordSim * (bestMacroCompat >= 1 ? 1 : (0.35 + 0.65 * bestMacroCompat))));
 }
 
 function getGenreHopDistance(gA, gB) {
@@ -908,7 +1024,12 @@ function computeFourGenreMatch(seedGenres = [], candGenres = [], seedCoords = nu
 
   const graphSim = 0.62 * (fwdSum / Math.max(fwdW, 1e-6)) + 0.38 * (bwdSum / Math.max(bwdW, 1e-6));
   const coordSim = (seedCoords && candCoords) ? compute3DCoordSimilarity(seedCoords, candCoords) : graphSim;
-  const score = Math.min(1.0, graphSim * 0.76 + coordSim * 0.24);
+  // Universal primary macro-family veto check: if G1 macro-families are incompatible, cap match score to veto ceiling!
+  const g1MacroCompat = (sList[0] && cList[0]) ? getMacroCompatibility(getGenreMacro(sList[0]), getGenreMacro(cList[0])) : 1.0;
+  let score = Math.min(1.0, graphSim * 0.76 + coordSim * 0.24);
+  if (g1MacroCompat <= MACRO_VETO_THRESHOLD) {
+    score = Math.min(score, g1MacroCompat);
+  }
 
   let relation = 'distant';
   if (exactMatches >= 2 || (exactMatches >= 1 && score >= 0.76)) {
@@ -1112,9 +1233,14 @@ module.exports = {
   GENRE_NODES,
   GENRE_ATLAS_PATH,
   DIFF_MACRO_PENALTY,
+  MACRO_VETO_THRESHOLD,
+  MACRO_COMPATIBILITY_MATRIX,
   ALL_GENRE_IDS,
   RAW_TAG_ALIASES,
   SLOT_WEIGHTS,
+  getGenreMacro,
+  getMacroCompatibility,
+  isMacroVetoed,
   normalizeRawTagToGenre,
   resolveGenreDescriptor,
   getGenreProximity,

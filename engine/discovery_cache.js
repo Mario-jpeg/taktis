@@ -23,6 +23,7 @@ const matrix = require('./genre_matrix_3d');
 const DEFAULT_CACHE_MAX_MB = 4096; // 4 GB (recommended range 3-5 GB)
 const DEFAULT_TTL_HOURS = 72;
 const DEFAULT_QUICK_SKIP_SEC = 30;
+const CATALOG_SCHEMA_VERSION = 12;
 
 function atomicWriteJsonSync(filePath, data) {
   const dir = path.dirname(filePath);
@@ -106,6 +107,20 @@ class DiscoveryCache {
       let dirty = false;
       for (const item of list) {
         if (!item || !item.key) continue;
+        // Auto-regenerate / purge stale schema entries (prevents dirty legacy seed-inherited genres/years)
+        if ((Number(item.catalogSchemaVersion) || 0) < CATALOG_SCHEMA_VERSION) {
+          if (item.fileName) {
+            const oldPath = this.resolveSafeCachePath(item.fileName);
+            if (oldPath && fs.existsSync(oldPath)) {
+              try { fs.unlinkSync(oldPath); } catch {}
+            }
+          }
+          this.logger.log(
+            `[DiscoveryCache] PURGED_STALE_SCHEMA key="${item.key}" schema=${item.catalogSchemaVersion || 0} < ${CATALOG_SCHEMA_VERSION}`
+          );
+          dirty = true;
+          continue;
+        }
         if (item.fileName) {
           const fullPath = this.resolveSafeCachePath(item.fileName);
           if (!fullPath || !fs.existsSync(fullPath)) {
@@ -138,7 +153,8 @@ class DiscoveryCache {
   _saveIndex() {
     this._ensureDir();
     const payload = {
-      version: 1,
+      version: 2,
+      catalogSchemaVersion: CATALOG_SCHEMA_VERSION,
       updatedAt: Date.now(),
       maxBytes: this.maxBytes,
       ttlMs: this.ttlMs,
@@ -265,14 +281,13 @@ class DiscoveryCache {
     const targets = Array.isArray(targetGenres) ? targetGenres.filter(Boolean) : [];
     const targetScene = opts?.scene ? String(opts.scene).toLowerCase() : null;
     const minScore = typeof opts?.minScore === 'number' ? opts.minScore : 0.64;
-    const seedFamily = opts?.seedFamily ? String(opts.seedFamily).toLowerCase() : null;
+    const seedFamily = opts?.seedFamily ? String(opts.seedFamily).toLowerCase() : (targets[0] ? matrix.getGenreMacro(targets[0]) : null);
     const seedEnergy = typeof opts?.seedEnergy === 'number' ? opts.seedEnergy : null;
     const seedYear = Number(opts?.seedYear || 0);
-    const HARD_ROCK_METAL_FAMILIES = new Set(['metal', 'punk']);
-    const POP_SOFT_FAMILIES = new Set(['pop', 'electronic', 'hiphop', 'rnb', 'latin', 'jazz', 'classical']);
     const results = [];
     for (const entry of this.entries.values()) {
       if (excludeKeys.has(entry.key) || excludeKeys.has(String(entry.id))) continue;
+      if ((Number(entry.catalogSchemaVersion) || 0) < CATALOG_SCHEMA_VERSION) continue;
       if (entry.fileName) {
         const safePath = this.resolveSafeCachePath(entry.fileName);
         if (!safePath || !fs.existsSync(safePath)) continue;
@@ -289,13 +304,13 @@ class DiscoveryCache {
           if (entryScene === 'latin' && !targetsWantLatin) continue;
         }
       }
-      // Macro-family guard: never let indie-pop/mainstream-pop cached tracks hijack metal/punk/hard-rock seeds
+      // Universal Macro-Family Veto (replaces ad-hoc family sets)
       const entryG1 = entry.genres?.[0] || '';
-      const entryG1Family = String(matrix.GENRE_NODES?.[entryG1]?.family || '').toLowerCase();
-      if (seedFamily && entryG1Family) {
-        if (HARD_ROCK_METAL_FAMILIES.has(seedFamily) && POP_SOFT_FAMILIES.has(entryG1Family)) continue;
-        if (seedFamily === 'rock' && (targets[0] === 'hard-rock' || targets[0] === 'classic-rock') && POP_SOFT_FAMILIES.has(entryG1Family)) continue;
+      const entryG1Family = entryG1 ? matrix.getGenreMacro(entryG1) : '';
+      if (seedFamily && entryG1Family && seedFamily !== 'other' && entryG1Family !== 'other') {
+        if (matrix.getMacroCompatibility(seedFamily, entryG1Family) <= matrix.MACRO_VETO_THRESHOLD) continue;
       }
+      if (targets[0] && entryG1 && matrix.isMacroVetoed(targets[0], entryG1)) continue;
       // Energy continuity guard
       const entryEnergy = Array.isArray(entry.coords) && typeof entry.coords[1] === 'number' ? entry.coords[1] : null;
       if (seedEnergy !== null && entryEnergy !== null && Math.abs(seedEnergy - entryEnergy) > 0.34) continue;
@@ -407,6 +422,7 @@ class DiscoveryCache {
       genres,
       coords,
       scene: track.scene || prev?.scene || 'global',
+      catalogSchemaVersion: CATALOG_SCHEMA_VERSION,
       fileName,
       sizeBytes,
       createdAt: prev?.createdAt || now,

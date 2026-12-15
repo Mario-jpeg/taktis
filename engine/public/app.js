@@ -83,6 +83,25 @@
       'discovery.refreshing': 'Refreshing weekly playlists from ListenBrainz / Last.fm...',
       'discovery.refreshedBanner': 'Updated {count} weekly playlists.',
       'discovery.refreshedToast': 'Weekly playlists updated',
+      'upgrades.title': 'Optional Upgrades & Time Capsule',
+      'upgrades.desc': '100% optional AudioMuse-AI acoustic boost (leave empty to keep zero dependencies) and Time Capsule thresholds.',
+      'upgrades.amUrlLabel': 'AudioMuse-AI URL (optional)',
+      'upgrades.amWeightLabel': 'Acoustic Bonus Weight (0.05 – 0.35)',
+      'upgrades.tcPlaysLabel': 'Time Capsule: Min Plays',
+      'upgrades.tcDaysLabel': 'Time Capsule: Min Days Unplayed',
+      'upgrades.saveBtn': 'Save Engine Upgrades',
+      'upgrades.testBtn': 'Test AudioMuse-AI',
+      'upgrades.amOn': 'AudioMuse: Active',
+      'upgrades.amOff': 'AudioMuse: Off',
+      'upgrades.savedBanner': 'Engine upgrades & Time Capsule settings saved.',
+      'upgrades.savedToast': 'Engine upgrades saved',
+      'upgrades.testOk': 'AudioMuse-AI reachable ({ms}ms via {ep})',
+      'upgrades.testErr': 'AudioMuse-AI unreachable',
+      'tabs.all': 'All',
+      'tabs.server': 'Server & Index',
+      'tabs.discovery': 'Discovery & Upgrades',
+      'tabs.connect': 'Connect & QR',
+      'tabs.system': 'Security & Logs',
       'discovery.refreshErr': 'Playlist refresh error',
       'discovery.perUserTitle': 'Per-User Overrides (Multi-User Navidrome)',
       'discovery.ovNavUser': 'Navidrome User',
@@ -137,6 +156,50 @@
       'adminPass.currRequired': 'Enter your current password.',
       'adminPass.savedBanner': 'Admin password updated successfully.',
       'adminPass.savedToast': 'Admin password updated',
+      'tabs.health': 'Metadata Health',
+      'tabs.dossiers': 'User Dossiers',
+      'health.title': 'Metadata Health',
+      'health.desc': 'Track-First passport audit. Suggests NAS tag fixes without ever modifying audio files, with 1-click re-enrich & persistent Engine overrides.',
+      'health.kpiComplete': 'Complete',
+      'health.kpiPartial': 'Partial (Artist Fallback)',
+      'health.kpiNeeds': 'Needs Improvement',
+      'health.filterAll': 'All tracks',
+      'health.filterMissingGenre': 'Missing genre',
+      'health.filterRemaster': 'Suspected Remaster year',
+      'health.filterMissingBpm': 'Missing BPM',
+      'health.filterGeneric': 'Generic tags only',
+      'health.filterArtistFallback': 'Artist fallback only',
+      'health.filterUnparsed': 'Unparsed title',
+      'health.searchPlaceholder': 'Filter by artist, title, genre...',
+      'health.refreshBtn': 'Refresh audit',
+      'health.loading': 'Loading metadata health...',
+      'health.empty': 'No tracks match this filter.',
+      'health.reenrichBtn': 'Re-enrich',
+      'health.overrideBtn': 'Engine Override',
+      'health.cancelBtn': 'Cancel',
+      'health.ovGenre': 'Primary Genre (G1)',
+      'health.ovYear': 'Original Year',
+      'health.ovScene': 'Scene',
+      'health.saveOverrideBtn': 'Save Engine Override',
+      'health.reenrichOk': 'Passport re-enriched for {title}',
+      'health.overrideOk': 'Local Engine override saved for {title}',
+      'health.tipMissingGenre': 'Add a specific GENRE tag to this track in your NAS tagger (e.g. Picard/Mp3tag).',
+      'health.tipRemaster': 'Set ORIGINALDATE / ORIGINALYEAR tag on NAS to the original release year.',
+      'health.tipMissingBpm': 'Analyze BPM in your NAS library or re-enrich from Deezer.',
+      'health.tipGeneric': 'Replace broad Pop/Rock/Indie tag with a more specific sub-genre.',
+      'health.tipArtistFallback': 'Track has no song-level genre; add a specific track genre tag.',
+      'health.tipUnparsed': 'Clean filename/video suffix from TITLE tag on NAS.',
+      'health.tipHealthy': 'Passport healthy & Track-First verified.',
+      'dossiers.title': 'Navidrome User Dossiers',
+      'dossiers.desc': 'Strictly isolated per-user learning (0% cold-start → ±18% mature tie-breaker, never breaking 3D Macro-Family vetoes).',
+      'dossiers.allUsers': 'All users',
+      'dossiers.empty': 'No active user dossiers yet.',
+      'dossiers.listens': 'Listens',
+      'dossiers.completions': 'Completions',
+      'dossiers.skips': 'Skips',
+      'dossiers.dislikes': 'Dislikes',
+      'dossiers.weight': 'Tie-breaker ±{pct}%',
+      'dossiers.noGenres': 'Cold-start (no genres learned yet)',
     },
     it: {
       'auth.confirmPassword': 'Conferma password',
@@ -213,6 +276,25 @@
       'discovery.refreshedBanner': 'Aggiornate {count} playlist settimanali.',
       'discovery.refreshedToast': 'Playlist settimanali aggiornate',
       'discovery.refreshErr': 'Errore aggiornamento playlist',
+      'upgrades.title': 'Upgrade Opzionali & Time Capsule',
+      'upgrades.desc': 'Boost acustico opzionale AudioMuse-AI (lascia vuoto per mantenere zero dipendenze) e soglie Time Capsule.',
+      'upgrades.amUrlLabel': 'URL AudioMuse-AI (opzionale)',
+      'upgrades.amWeightLabel': 'Peso Bonus Acustico (0.05 – 0.35)',
+      'upgrades.tcPlaysLabel': 'Time Capsule: Ascolti Minimi',
+      'upgrades.tcDaysLabel': 'Time Capsule: Giorni Senza Ascolto',
+      'upgrades.saveBtn': 'Salva Upgrade Engine',
+      'upgrades.testBtn': 'Testa AudioMuse-AI',
+      'upgrades.amOn': 'AudioMuse: Attivo',
+      'upgrades.amOff': 'AudioMuse: Off',
+      'upgrades.savedBanner': 'Impostazioni Upgrade Engine e Time Capsule salvate.',
+      'upgrades.savedToast': 'Upgrade Engine salvati',
+      'upgrades.testOk': 'AudioMuse-AI raggiungibile ({ms}ms su {ep})',
+      'upgrades.testErr': 'AudioMuse-AI non raggiungibile',
+      'tabs.all': 'Tutti',
+      'tabs.server': 'Server & Indice',
+      'tabs.discovery': 'Scoperte & Upgrade',
+      'tabs.connect': 'Connect & QR',
+      'tabs.system': 'Sicurezza & Log',
       'discovery.perUserTitle': 'Override per Utente (Multi-Utente Navidrome)',
       'discovery.ovNavUser': 'Utente Navidrome',
       'discovery.ovLbUser': 'ListenBrainz',
@@ -266,6 +348,50 @@
       'adminPass.currRequired': 'Inserisci la password attuale.',
       'adminPass.savedBanner': 'Password amministratore aggiornata con successo.',
       'adminPass.savedToast': 'Password aggiornata',
+      'tabs.health': 'Salute Metadati',
+      'tabs.dossiers': 'Dossier Utenti',
+      'health.title': 'Salute Metadati',
+      'health.desc': 'Audit Track-First dei passaporti. Suggerisce cosa sistemare nei tag del NAS senza modificare i file audio, con riarricchimento e override locali persistenti.',
+      'health.kpiComplete': 'Completi',
+      'health.kpiPartial': 'Parziali (fallback artista)',
+      'health.kpiNeeds': 'Da migliorare',
+      'health.filterAll': 'Tutti i brani',
+      'health.filterMissingGenre': 'Senza genere',
+      'health.filterRemaster': 'Anno Remaster sospetto',
+      'health.filterMissingBpm': 'BPM mancante',
+      'health.filterGeneric': 'Solo tag generici',
+      'health.filterArtistFallback': 'Solo fallback artista',
+      'health.filterUnparsed': 'Titolo non pulito',
+      'health.searchPlaceholder': 'Filtra per artista, titolo, genere...',
+      'health.refreshBtn': 'Aggiorna audit',
+      'health.loading': 'Caricamento salute metadati...',
+      'health.empty': 'Nessun brano corrisponde a questo filtro.',
+      'health.reenrichBtn': 'Riarricchisci',
+      'health.overrideBtn': 'Correzione locale',
+      'health.cancelBtn': 'Annulla',
+      'health.ovGenre': 'Genere primario (G1)',
+      'health.ovYear': 'Anno originale',
+      'health.ovScene': 'Scena',
+      'health.saveOverrideBtn': 'Salva correzione Engine',
+      'health.reenrichOk': 'Passaporto riarricchito per {title}',
+      'health.overrideOk': 'Correzione locale salvata per {title}',
+      'health.tipMissingGenre': 'Aggiungi un tag GENRE specifico sul NAS (es. Picard/Mp3tag).',
+      'health.tipRemaster': 'Imposta ORIGINALDATE / anno prima uscita nei tag del NAS.',
+      'health.tipMissingBpm': 'Calcola il BPM sui tag del NAS o usa Riarricchisci.',
+      'health.tipGeneric': 'Sostituisci il tag generico Pop/Rock/Indie con un micro-genere preciso.',
+      'health.tipArtistFallback': 'Nessun genere per singolo brano: aggiungi il genere specifico della traccia.',
+      'health.tipUnparsed': 'Pulisci il tag TITLE sul NAS da suffissi filename/video.',
+      'health.tipHealthy': 'Passaporto sano e verificato Track-First.',
+      'dossiers.title': 'Dossier Utenti Navidrome',
+      'dossiers.desc': 'Apprendimento strettamente isolato per utente (0% cold-start → ±18% tie-breaker maturo, senza mai violare il veto tra Macro-Famiglie 3D).',
+      'dossiers.allUsers': 'Tutti gli utenti',
+      'dossiers.empty': 'Nessun dossier utente attivo al momento.',
+      'dossiers.listens': 'Ascolti',
+      'dossiers.completions': 'Completamenti',
+      'dossiers.skips': 'Skip',
+      'dossiers.dislikes': 'Dislike',
+      'dossiers.weight': 'Tie-breaker ±{pct}%',
+      'dossiers.noGenres': 'Cold-start (nessun micro-genere appreso)',
     },
   };
 
@@ -313,6 +439,12 @@
     }
     if (lastOverviewData && !$('dashView').classList.contains('hidden')) {
       renderOverview(lastOverviewData, false);
+    }
+    if (lastHealthData && !$('dashView').classList.contains('hidden')) {
+      renderMetadataHealth(lastHealthData);
+    }
+    if (lastDossiersData && !$('dashView').classList.contains('hidden')) {
+      renderUserDossiers(lastDossiersData);
     }
   }
 
@@ -428,6 +560,8 @@
     $('dashView').classList.remove('hidden');
     applyTranslations();
     loadOverview(true);
+    loadMetadataHealth();
+    loadUserDossiers();
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(() => loadOverview(false), 15000);
   }
@@ -494,6 +628,10 @@
       $('cfgSubUser').value = cfg.subsonicUser || '';
       $('cfgLbUser').value = cfg.listenbrainzUser || '';
       $('cfgLfmUser').value = cfg.lastfmUser || '';
+      if ($('cfgAudioMuseUrl')) $('cfgAudioMuseUrl').value = cfg.audioMuseUrl || '';
+      if ($('cfgAudioMuseWeight')) $('cfgAudioMuseWeight').value = cfg.audioMuseWeight ?? 0.15;
+      if ($('cfgTcMinPlays')) $('cfgTcMinPlays').value = cfg.timeCapsuleMinPlays ?? 5;
+      if ($('cfgTcMinDays')) $('cfgTcMinDays').value = cfg.timeCapsuleMinDays ?? 90;
 
       if (!$('qrEngineUrl').value) {
         $('qrEngineUrl').value = window.location.origin;
@@ -506,6 +644,12 @@
     $('badgeSubPass').textContent = cfg.hasSubsonicPass ? t('common.setF') : '';
     $('badgeLbToken').textContent = cfg.hasListenbrainzToken ? t('common.setM') : '';
     $('badgeLfmKey').textContent = cfg.hasLastfmApiKey ? t('common.setF') : '';
+
+    if ($('pillAudioMuseStatus')) {
+      const amOn = Boolean(cfg.audioMuseEnabled);
+      $('pillAudioMuseStatus').textContent = amOn ? t('upgrades.amOn') : t('upgrades.amOff');
+      $('pillAudioMuseStatus').className = 'pill ' + (amOn ? 'ok' : '');
+    }
 
     // Per-user External Discovery overrides
     const ovUsers = Array.isArray(cfg.discoveryUsers) ? cfg.discoveryUsers : [];
@@ -600,6 +744,123 @@
       renderOverview(data, fillInputs);
     } catch (err) {
       console.warn('Overview refresh failed:', err);
+    }
+  }
+
+  // === Metadata Health & Navidrome User Dossiers ===
+  let lastHealthData = null;
+  let lastDossiersData = null;
+  let activeOverrideTrackId = null;
+
+  function buildHealthSuggestion(warnings) {
+    if (!Array.isArray(warnings) || warnings.length === 0) return t('health.tipHealthy');
+    if (warnings.includes('missing_genre')) return t('health.tipMissingGenre');
+    if (warnings.includes('remaster_year_suspected')) return t('health.tipRemaster');
+    if (warnings.includes('unparsed_title')) return t('health.tipUnparsed');
+    if (warnings.includes('artist_fallback_only')) return t('health.tipArtistFallback');
+    if (warnings.includes('generic_tags_only')) return t('health.tipGeneric');
+    if (warnings.includes('missing_bpm')) return t('health.tipMissingBpm');
+    return t('health.tipHealthy');
+  }
+
+  function renderMetadataHealth(data) {
+    if (!data) return;
+    lastHealthData = data;
+    const kpi = data.kpi || {};
+    if ($('pillHealthSchema')) $('pillHealthSchema').textContent = `Schema v${data.schemaVersion || 12}`;
+    if ($('healthKpiComplete')) $('healthKpiComplete').textContent = `${kpi.complete?.count ?? 0} (${kpi.complete?.percent ?? 0}%)`;
+    if ($('healthKpiPartial')) $('healthKpiPartial').textContent = `${kpi.partial?.count ?? 0} (${kpi.partial?.percent ?? 0}%)`;
+    if ($('healthKpiNeeds')) $('healthKpiNeeds').textContent = `${kpi.needsImprovement?.count ?? 0} (${kpi.needsImprovement?.percent ?? 0}%)`;
+
+    if (Array.isArray(data.availableGenres) && $('healthGenreDatalist') && $('healthGenreDatalist').children.length === 0) {
+      $('healthGenreDatalist').innerHTML = data.availableGenres.map((g) => `<option value="${escapeHtml(g)}"></option>`).join('');
+    }
+
+    const listEl = $('healthTrackList');
+    if (!listEl) return;
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="list-item"><span style="color:var(--muted);">${escapeHtml(t('health.empty'))}</span></div>`;
+      return;
+    }
+
+    listEl.innerHTML = items.map((it) => {
+      const warns = Array.isArray(it.metadataWarnings) ? it.metadataWarnings : [];
+      const warnBadges = warns.length
+        ? warns.map((w) => `<span class="badge-warn">${escapeHtml(w)}</span>`).join('')
+        : `<span class="badge-ok">OK</span>`;
+      const ovBadge = it.hasManualOverride ? `<span class="badge-ov">Override</span>` : '';
+      const tip = buildHealthSuggestion(warns);
+      return `<div class="health-row">
+        <div class="health-meta">
+          <div><strong>${escapeHtml(it.artist)}</strong> — ${escapeHtml(it.title)} <span style="color:var(--muted);font-size:12px;">(${escapeHtml(it.primaryGenre || '—')} • ${escapeHtml(it.year || '—')} • ${escapeHtml(it.scene || 'global')})</span></div>
+          <div class="health-badges">${warnBadges}${ovBadge}</div>
+          <div class="health-hint">${escapeHtml(tip)}</div>
+        </div>
+        <div class="health-actions">
+          <button type="button" class="btn-secondary btn-reenrich" data-id="${escapeHtml(it.id)}" data-title="${escapeHtml(it.title)}">${escapeHtml(t('health.reenrichBtn'))}</button>
+          <button type="button" class="btn-secondary btn-override" data-id="${escapeHtml(it.id)}" data-title="${escapeHtml(it.artist + ' - ' + it.title)}" data-genre="${escapeHtml(it.primaryGenre || '')}" data-year="${escapeHtml(it.year || '')}" data-scene="${escapeHtml(it.scene || 'global')}">${escapeHtml(t('health.overrideBtn'))}</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function loadMetadataHealth() {
+    try {
+      const filter = $('healthFilterSelect') ? $('healthFilterSelect').value : 'all';
+      const search = $('healthSearchInput') ? $('healthSearchInput').value.trim() : '';
+      const qs = new URLSearchParams({ filter, search, limit: '60' });
+      const { ok, data } = await apiFetch(`/api/dashboard/metadata-health?${qs.toString()}`, { method: 'GET' });
+      if (ok && data.ok) renderMetadataHealth(data);
+    } catch (err) {
+      console.warn('Metadata health refresh failed:', err);
+    }
+  }
+
+  function renderUserDossiers(dossiers) {
+    lastDossiersData = dossiers;
+    const sel = $('dossierUserSelect');
+    const container = $('dossiersContainer');
+    if (!container) return;
+    const list = Array.isArray(dossiers) ? dossiers : [];
+    if (sel) {
+      const prevVal = sel.value || '__all__';
+      sel.innerHTML = `<option value="__all__">${escapeHtml(t('dossiers.allUsers'))}</option>` +
+        list.map((d) => `<option value="${escapeHtml(d.username)}">${escapeHtml(d.username)}</option>`).join('');
+      if ([...sel.options].some((o) => o.value === prevVal)) sel.value = prevVal;
+    }
+    const activeFilter = sel ? sel.value : '__all__';
+    const filtered = activeFilter === '__all__' ? list : list.filter((d) => d.username === activeFilter);
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="list-item"><span style="color:var(--muted);">${escapeHtml(t('dossiers.empty'))}</span></div>`;
+      return;
+    }
+    container.innerHTML = filtered.map((d) => {
+      const genresHtml = Array.isArray(d.topGenres) && d.topGenres.length > 0
+        ? d.topGenres.map((g) => `<span class="pill">${escapeHtml(g.genre)} (${Math.round(g.score * 100)}%)</span>`).join('')
+        : `<span style="color:var(--muted);font-size:12px;">${escapeHtml(t('dossiers.noGenres'))}</span>`;
+      return `<div class="dossier-card">
+        <div class="dossier-head">
+          <strong>@${escapeHtml(d.username)}</strong>
+          <span class="pill ok">${escapeHtml(t('dossiers.weight', { pct: d.tieBreakerWeightPct || 0 }))}</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">
+          ${escapeHtml(t('dossiers.listens'))}: <strong>${d.totalListens || 0}</strong> ·
+          ${escapeHtml(t('dossiers.completions'))}: <strong>${d.totalCompletions || 0}</strong> ·
+          ${escapeHtml(t('dossiers.skips'))}: <strong>${d.rapidSkipsCount || 0}</strong> ·
+          ${escapeHtml(t('dossiers.dislikes'))}: <strong>${d.dislikesCount || 0}</strong>
+        </div>
+        <div class="dossier-genres">${genresHtml}</div>
+      </div>`;
+    }).join('');
+  }
+
+  async function loadUserDossiers() {
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/dossiers', { method: 'GET' });
+      if (ok && data.ok) renderUserDossiers(data.dossiers);
+    } catch (err) {
+      console.warn('Dossiers refresh failed:', err);
     }
   }
 
@@ -731,6 +992,75 @@
       btn.disabled = false;
     }
   });
+
+  // Dashboard Section Pill Tabs (Taktis-style navigation)
+  if ($('dashTabs')) {
+    $('dashTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-pill');
+      if (!btn) return;
+      const tab = btn.getAttribute('data-tab') || 'all';
+      document.querySelectorAll('#dashTabs .tab-pill').forEach((el) => {
+        el.classList.toggle('active', el === btn);
+      });
+      document.querySelectorAll('main.grid > section[data-section]').forEach((sec) => {
+        const secName = sec.getAttribute('data-section');
+        sec.classList.toggle('hidden', tab !== 'all' && secName !== tab);
+      });
+    });
+  }
+
+  // Save Optional Upgrades & Time Capsule
+  if ($('upgradesForm')) {
+    $('upgradesForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('btnSaveUpgrades');
+      btn.disabled = true;
+      try {
+        const payload = {
+          audioMuseUrl: $('cfgAudioMuseUrl').value.trim(),
+          audioMuseWeight: Number($('cfgAudioMuseWeight').value || 0.15),
+          timeCapsuleMinPlays: parseInt($('cfgTcMinPlays').value || '5', 10),
+          timeCapsuleMinDays: parseInt($('cfgTcMinDays').value || '90', 10),
+        };
+        const { ok, data } = await apiFetch('/api/dashboard/config', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        if (!ok || !data.ok) {
+          setStatusBanner('upgradesStatus', 'err', data.error || t('common.saveErr'));
+        } else {
+          setStatusBanner('upgradesStatus', 'ok', t('upgrades.savedBanner'));
+          showToast(t('upgrades.savedToast'));
+          await loadOverview(true);
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  if ($('btnTestAudioMuse')) {
+    $('btnTestAudioMuse').addEventListener('click', async () => {
+      const btn = $('btnTestAudioMuse');
+      btn.disabled = true;
+      try {
+        const { ok, data } = await apiFetch('/api/dashboard/test-audiomuse', {
+          method: 'POST',
+          body: JSON.stringify({ audioMuseUrl: $('cfgAudioMuseUrl').value.trim() }),
+        });
+        if (ok && data.ok) {
+          if (data.autoDetected && data.url && $('cfgAudioMuseUrl')) {
+            $('cfgAudioMuseUrl').value = data.url;
+          }
+          setStatusBanner('upgradesStatus', 'ok', t('upgrades.testOk', { ms: data.latencyMs, ep: data.endpoint }));
+        } else {
+          setStatusBanner('upgradesStatus', 'err', data.error || t('upgrades.testErr'));
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
 
   // Save External Discovery config
   $('discoveryForm').addEventListener('submit', async (e) => {
@@ -937,7 +1267,83 @@
     }
   });
 
-  $('btnRefreshAll').addEventListener('click', () => loadOverview(false));
+  $('btnRefreshAll').addEventListener('click', () => {
+    loadOverview(false);
+    loadMetadataHealth();
+    loadUserDossiers();
+  });
+
+  if ($('healthFilterSelect')) $('healthFilterSelect').addEventListener('change', loadMetadataHealth);
+  if ($('healthSearchInput')) $('healthSearchInput').addEventListener('input', loadMetadataHealth);
+  if ($('btnRefreshHealth')) $('btnRefreshHealth').addEventListener('click', loadMetadataHealth);
+  if ($('btnRefreshDossiers')) $('btnRefreshDossiers').addEventListener('click', loadUserDossiers);
+  if ($('dossierUserSelect')) $('dossierUserSelect').addEventListener('change', () => renderUserDossiers(lastDossiersData || []));
+
+  if ($('btnCloseOverride')) {
+    $('btnCloseOverride').addEventListener('click', () => {
+      activeOverrideTrackId = null;
+      $('healthOverridePanel').classList.add('hidden');
+    });
+  }
+  if ($('btnSaveOverride')) {
+    $('btnSaveOverride').addEventListener('click', async () => {
+      if (!activeOverrideTrackId) return;
+      const btn = $('btnSaveOverride');
+      btn.disabled = true;
+      try {
+        const payload = {
+          trackId: activeOverrideTrackId,
+          primaryGenre: $('ovPrimaryGenre').value.trim(),
+          year: $('ovOriginalYear').value.trim() ? Number($('ovOriginalYear').value.trim()) : undefined,
+          scene: $('ovScene').value.trim() || undefined,
+        };
+        const { ok, data } = await apiFetch('/api/dashboard/metadata-health/override', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        if (ok && data.ok) {
+          showToast(t('health.overrideOk', { title: $('healthOverrideTrackLabel').textContent }));
+          $('healthOverridePanel').classList.add('hidden');
+          activeOverrideTrackId = null;
+          await loadMetadataHealth();
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+  if ($('healthTrackList')) {
+    $('healthTrackList').addEventListener('click', async (e) => {
+      const reBtn = e.target.closest('.btn-reenrich');
+      if (reBtn) {
+        reBtn.disabled = true;
+        try {
+          const trackId = reBtn.getAttribute('data-id');
+          const title = reBtn.getAttribute('data-title') || trackId;
+          const { ok, data } = await apiFetch('/api/dashboard/metadata-health/reenrich', {
+            method: 'POST',
+            body: JSON.stringify({ trackId }),
+          });
+          if (ok && data.ok) {
+            showToast(t('health.reenrichOk', { title }));
+            await loadMetadataHealth();
+          }
+        } finally {
+          reBtn.disabled = false;
+        }
+        return;
+      }
+      const ovBtn = e.target.closest('.btn-override');
+      if (ovBtn) {
+        activeOverrideTrackId = ovBtn.getAttribute('data-id');
+        $('healthOverrideTrackLabel').textContent = ovBtn.getAttribute('data-title') || activeOverrideTrackId;
+        $('ovPrimaryGenre').value = ovBtn.getAttribute('data-genre') || '';
+        $('ovOriginalYear').value = ovBtn.getAttribute('data-year') || '';
+        $('ovScene').value = ovBtn.getAttribute('data-scene') || '';
+        $('healthOverridePanel').classList.remove('hidden');
+      }
+    });
+  }
   $('btnLogout').addEventListener('click', () => {
     authToken = '';
     sessionStorage.removeItem(TOKEN_KEY);

@@ -81,6 +81,10 @@ class EngineConfigManager {
       listenbrainzUser: process.env.LISTENBRAINZ_USER || '',
       listenbrainzToken: process.env.LISTENBRAINZ_TOKEN || '',
       listenbrainzBaseUrl: (process.env.LISTENBRAINZ_BASE_URL || 'https://api.listenbrainz.org').replace(/\/+$/, ''),
+      audioMuseUrl: sanitizeHttpUrl(process.env.AUDIOMUSE_URL || ''),
+      audioMuseWeight: Math.max(0.05, Math.min(0.35, Number(process.env.AUDIOMUSE_WEIGHT || 0.15) || 0.15)),
+      timeCapsuleMinPlays: Math.max(1, Math.min(50, parseInt(process.env.TIME_CAPSULE_MIN_PLAYS || '5', 10) || 5)),
+      timeCapsuleMinDays: Math.max(7, Math.min(730, parseInt(process.env.TIME_CAPSULE_MIN_DAYS || '90', 10) || 90)),
       envAdminSecret: process.env.TAKTIS_ENGINE_ADMIN_SECRET || process.env.SYMBRAIN_ADMIN_SECRET || '',
     };
   }
@@ -194,6 +198,16 @@ class EngineConfigManager {
       listenbrainzUser: pick('listenbrainzUser', env.listenbrainzUser),
       listenbrainzToken: pick('listenbrainzToken', env.listenbrainzToken),
       listenbrainzBaseUrl: (pick('listenbrainzBaseUrl', env.listenbrainzBaseUrl) || 'https://api.listenbrainz.org').replace(/\/+$/, ''),
+      audioMuseUrl: sanitizeHttpUrl(pick('audioMuseUrl', env.audioMuseUrl) || ''),
+      audioMuseWeight: Number.isFinite(Number(p.audioMuseWeight))
+        ? Math.max(0.05, Math.min(0.35, Number(p.audioMuseWeight)))
+        : env.audioMuseWeight,
+      timeCapsuleMinPlays: Number.isFinite(Number(p.timeCapsuleMinPlays))
+        ? Math.max(1, Math.min(50, parseInt(p.timeCapsuleMinPlays, 10)))
+        : env.timeCapsuleMinPlays,
+      timeCapsuleMinDays: Number.isFinite(Number(p.timeCapsuleMinDays))
+        ? Math.max(7, Math.min(730, parseInt(p.timeCapsuleMinDays, 10)))
+        : env.timeCapsuleMinDays,
       envAdminSecret: env.envAdminSecret,
       adminSecretHash: typeof p.adminSecretHash === 'string' ? p.adminSecretHash : '',
       updatedAt: p.updatedAt || null,
@@ -383,6 +397,29 @@ class EngineConfigManager {
       }
     }
 
+    if (typeof patch.audioMuseUrl === 'string') {
+      const trimmed = patch.audioMuseUrl.trim();
+      if (!trimmed) {
+        next.audioMuseUrl = '';
+      } else {
+        const safe = sanitizeHttpUrl(trimmed);
+        if (!safe) return { ok: false, error: 'Invalid AudioMuse-AI URL (must start with http:// or https://)' };
+        next.audioMuseUrl = safe;
+      }
+    }
+
+    if (patch.audioMuseWeight !== undefined && Number.isFinite(Number(patch.audioMuseWeight))) {
+      next.audioMuseWeight = Math.max(0.05, Math.min(0.35, Number(patch.audioMuseWeight)));
+    }
+
+    if (patch.timeCapsuleMinPlays !== undefined && Number.isFinite(Number(patch.timeCapsuleMinPlays))) {
+      next.timeCapsuleMinPlays = Math.max(1, Math.min(50, parseInt(patch.timeCapsuleMinPlays, 10)));
+    }
+
+    if (patch.timeCapsuleMinDays !== undefined && Number.isFinite(Number(patch.timeCapsuleMinDays))) {
+      next.timeCapsuleMinDays = Math.max(7, Math.min(730, parseInt(patch.timeCapsuleMinDays, 10)));
+    }
+
     if (typeof patch.newAdminPassword === 'string' && patch.newAdminPassword.trim().length > 0) {
       if (this.isEnvManagedAdmin()) {
         warnings.push('Admin secret is managed by TAKTIS_ENGINE_ADMIN_SECRET environment variable');
@@ -411,6 +448,11 @@ class EngineConfigManager {
       listenbrainzUser: eff.listenbrainzUser,
       hasListenbrainzToken: Boolean(eff.listenbrainzToken),
       listenbrainzBaseUrl: eff.listenbrainzBaseUrl,
+      audioMuseUrl: eff.audioMuseUrl,
+      audioMuseEnabled: Boolean(eff.audioMuseUrl),
+      audioMuseWeight: eff.audioMuseWeight,
+      timeCapsuleMinPlays: eff.timeCapsuleMinPlays,
+      timeCapsuleMinDays: eff.timeCapsuleMinDays,
       discoveryUsers: Object.entries(this.persisted?.discoveryUsers || {}).map(([username, v]) => ({
         username,
         listenbrainzUser: v?.listenbrainzUser || '',
