@@ -76,6 +76,8 @@ docker compose up -d
 ```
 
 > **Nota:** `taktis-engine` è open-source (compilabile da `./engine` o scaricabile da `ghcr.io/mario-jpeg/taktis-engine:latest`), mentre `taktis-web` è distribuito come immagine Docker ufficiale precompilata (`ghcr.io/mario-jpeg/taktis-web:latest`).
+>
+> **Local Audio DSP (opzionale):** Se monti la tua libreria musicale in sola lettura in `taktis-engine` (`/path/to/music:/music:ro`), abilita `DefaultReportRealPath = true` sotto `[Subsonic]` in `navidrome.toml` (oppure la variabile `ND_SUBSONIC_DEFAULTREPORTREALPATH=true`) così Navidrome espone i percorsi reali su disco invece di quelli sintetici.
 
 - **Taktis Web Player:** `http://<NAS_HOST>:8088`
 - **Taktis Engine 3.0 & Dashboard Web:** `http://<NAS_HOST>:4536`

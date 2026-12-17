@@ -46,6 +46,10 @@ You have two official channels for bug reports:
 - If both run in Docker on the same host, `localhost` inside `taktis-engine` refers to the container itself, not the host. Use the Docker service name on the same network (e.g. `http://navidrome:4533`), `http://host.docker.internal:4533`, or your NAS LAN IP.
 - Verify connectivity from the Web Dashboard (`http://<NAS_HOST>:4536/`) by clicking **Test connection**.
 
+### Local Audio DSP fails to read tracks (`unreadable/failed`)
+- By default, **Navidrome** (`ReportRealPath = false`) returns synthetic tag-based paths (e.g. `Artist/Album/01 - Title.mp3`) in the Subsonic `path` field instead of real disk paths.
+- Enable `DefaultReportRealPath = true` under `[Subsonic]` in `navidrome.toml` (or set env `ND_SUBSONIC_DEFAULTREPORTREALPATH=true` on Navidrome) and restart Navidrome, and ensure your music library is mounted read-only in `taktis-engine` as `/path/to/music:/music:ro`.
+
 ### Quick Connect QR Code doesn't work outside home
 - By default, the Dashboard QR uses your browser's current URL. If you connect remotely via VPN or HTTPS Reverse Proxy, enter your VPN/public URL in the **Taktis Engine URL** and **Navidrome / Subsonic URL** fields in the Dashboard before scanning the QR.
 

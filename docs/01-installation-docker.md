@@ -12,6 +12,8 @@ This guide explains how to deploy the **Taktis** stack (`taktis-engine` + `takti
 | **`taktis-web`** | `ghcr.io/mario-jpeg/taktis-web:latest` (multi-arch `amd64`/`arm64`) | `8080` | `8088` | *(stateless)* | Taktis Web Player accessible from desktop/mobile browsers |
 
 > **Note:** Make sure your primary music server (**Navidrome**, **Subsonic**, **OpenSubsonic**, or **Jellyfin/Emby**) is already running and reachable from the `taktis-engine` container (default port `4533` for Navidrome).
+>
+> **Local Audio DSP (optional):** If you mount your music library read-only into `taktis-engine` (`/path/to/music:/music:ro`), also enable real file paths in **Navidrome** (`DefaultReportRealPath = true` under `[Subsonic]` in `navidrome.toml`, or env `ND_SUBSONIC_DEFAULTREPORTREALPATH=true`) so the Subsonic API returns real disk paths instead of synthetic tag-based paths.
 
 ---
 
