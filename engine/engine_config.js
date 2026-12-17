@@ -85,6 +85,8 @@ class EngineConfigManager {
       audioMuseWeight: Math.max(0.05, Math.min(0.35, Number(process.env.AUDIOMUSE_WEIGHT || 0.15) || 0.15)),
       timeCapsuleMinPlays: Math.max(1, Math.min(50, parseInt(process.env.TIME_CAPSULE_MIN_PLAYS || '5', 10) || 5)),
       timeCapsuleMinDays: Math.max(7, Math.min(730, parseInt(process.env.TIME_CAPSULE_MIN_DAYS || '90', 10) || 90)),
+      passportSchemaVersion: Number(process.env.PASSPORT_SCHEMA_VERSION) === 12 ? 12 : 14,
+      discogsToken: process.env.DISCOGS_TOKEN || '',
       envAdminSecret: process.env.TAKTIS_ENGINE_ADMIN_SECRET || process.env.SYMBRAIN_ADMIN_SECRET || '',
     };
   }
@@ -208,6 +210,10 @@ class EngineConfigManager {
       timeCapsuleMinDays: Number.isFinite(Number(p.timeCapsuleMinDays))
         ? Math.max(7, Math.min(730, parseInt(p.timeCapsuleMinDays, 10)))
         : env.timeCapsuleMinDays,
+      passportSchemaVersion: ([12, 14].includes(Number(p.passportSchemaVersion))
+        ? Number(p.passportSchemaVersion)
+        : env.passportSchemaVersion) || 14,
+      discogsToken: pick('discogsToken', env.discogsToken),
       envAdminSecret: env.envAdminSecret,
       adminSecretHash: typeof p.adminSecretHash === 'string' ? p.adminSecretHash : '',
       updatedAt: p.updatedAt || null,
@@ -420,6 +426,18 @@ class EngineConfigManager {
       next.timeCapsuleMinDays = Math.max(7, Math.min(730, parseInt(patch.timeCapsuleMinDays, 10)));
     }
 
+    if (patch.passportSchemaVersion !== undefined) {
+      const v = Number(patch.passportSchemaVersion);
+      if (v !== 12 && v !== 14) return { ok: false, error: 'passportSchemaVersion must be 12 or 14' };
+      next.passportSchemaVersion = v;
+    }
+
+    if (patch.clearDiscogsToken === true) {
+      next.discogsToken = '';
+    } else if (typeof patch.discogsToken === 'string' && patch.discogsToken.length > 0) {
+      next.discogsToken = patch.discogsToken.trim().slice(0, 256);
+    }
+
     if (typeof patch.newAdminPassword === 'string' && patch.newAdminPassword.trim().length > 0) {
       if (this.isEnvManagedAdmin()) {
         warnings.push('Admin secret is managed by TAKTIS_ENGINE_ADMIN_SECRET environment variable');
@@ -453,6 +471,8 @@ class EngineConfigManager {
       audioMuseWeight: eff.audioMuseWeight,
       timeCapsuleMinPlays: eff.timeCapsuleMinPlays,
       timeCapsuleMinDays: eff.timeCapsuleMinDays,
+      passportSchemaVersion: eff.passportSchemaVersion,
+      hasDiscogsToken: Boolean(eff.discogsToken),
       discoveryUsers: Object.entries(this.persisted?.discoveryUsers || {}).map(([username, v]) => ({
         username,
         listenbrainzUser: v?.listenbrainzUser || '',

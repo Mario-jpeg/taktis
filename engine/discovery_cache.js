@@ -256,6 +256,18 @@ class DiscoveryCache {
   }
 
   /**
+   * Touch access time for rotation/LRU (no disk verification or log spam).
+   */
+  touch(canonicalKey) {
+    if (!canonicalKey) return false;
+    const entry = this.entries.get(canonicalKey);
+    if (!entry) return false;
+    entry.lastAccessedAt = Date.now();
+    this._saveIndex();
+    return true;
+  }
+
+  /**
    * Cache-first lookup by artist + title (normalized with metadata_normalizer.js).
    */
   get(artist, title) {
@@ -331,7 +343,16 @@ class DiscoveryCache {
       }
       results.push({ entry, sim: score });
     }
-    results.sort((a, b) => (b.sim - a.sim) || (b.entry.lastAccessedAt - a.entry.lastAccessedAt));
+    // Near-equal scores rotate by least-recently-used first so the same perfect matches
+    // do not occupy the top on every consecutive queue. Higher buckets still win.
+    const simBucket = (v) => Math.round(v * 50) / 50;
+    results.sort((a, b) => {
+      const bucketDiff = simBucket(b.sim) - simBucket(a.sim);
+      if (bucketDiff !== 0) return bucketDiff;
+      const accessDiff = (a.entry.lastAccessedAt || 0) - (b.entry.lastAccessedAt || 0);
+      if (accessDiff !== 0) return accessDiff;
+      return b.sim - a.sim;
+    });
     return results.slice(0, limit).map(({ entry }) => this._buildReturnedTrack(entry));
   }
 

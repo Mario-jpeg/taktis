@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Taktis Engine 4.0.0 — Dashboard</title>
+  <title>Taktis Engine 3.0 — Dashboard</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/dashboard/styles.css">
 </head>
@@ -15,7 +15,7 @@
         <div class="brand-row">
           <img src="/logo.png" class="brand-logo" alt="Taktis">
           <div>
-            <h1 class="brand-title">Taktis Engine 4.0.0</h1>
+            <h1 class="brand-title">Taktis Engine 3.0</h1>
             <p class="brand-sub" id="authSubtitle">Dashboard Admin Login</p>
           </div>
         </div>
@@ -50,7 +50,7 @@
       <div class="brand-row" style="margin:0;">
         <img src="/logo.png" class="brand-logo" alt="Taktis">
         <div>
-          <h1 class="brand-title">Taktis Engine 4.0.0</h1>
+          <h1 class="brand-title">Taktis Engine 3.0</h1>
           <p class="brand-sub" data-i18n="topbar.subtitle">Web Dashboard • Configuration, External Discovery &amp; System</p>
         </div>
       </div>
@@ -342,7 +342,8 @@
             <h2 class="card-title" data-i18n="health.title">Metadata Health</h2>
             <p class="card-desc" data-i18n="health.desc">Track-First passport audit. Suggests NAS tag fixes without ever modifying audio files, with 1-click re-enrich &amp; persistent Engine overrides.</p>
           </div>
-          <span class="pill" id="pillHealthSchema">Schema v12</span>
+          <span class="pill" id="pillHealthSchema">Schema v14</span>
+          <span class="pill" id="healthDiskBadge" data-i18n="health.diskChecking">Disk write: checking...</span>
         </div>
 
         <div class="stats-row">
@@ -371,7 +372,50 @@
             <option value="unparsed_title" data-i18n="health.filterUnparsed">Unparsed title</option>
           </select>
           <input id="healthSearchInput" type="search" data-i18n-placeholder="health.searchPlaceholder" placeholder="Filter by artist, title, genre...">
+          <select id="healthSchemaSelect" class="health-select" title="Active passport schema">
+            <option value="14" data-i18n="health.schemaV14">Schema v14 (Calibrato Spotify)</option>
+            <option value="12" data-i18n="health.schemaV12">Schema v12 (Legacy)</option>
+          </select>
           <button type="button" class="btn-secondary" id="btnRefreshHealth" data-i18n="health.refreshBtn">Refresh audit</button>
+          <button type="button" class="btn-primary" id="btnAuditRepair" data-i18n="health.auditRepairBtn">Controlla &amp; Ripara Metadati NAS</button>
+          <button type="button" class="btn-secondary" id="btnForceRebuild" data-i18n="health.forceRebuildBtn">Rigenera tutti i passaporti sullo schema selezionato</button>
+        </div>
+
+        <form id="discogsForm" class="health-toolbar" style="margin-top:8px;">
+          <div class="field" style="flex:1;min-width:240px;">
+            <label for="cfgDiscogsToken">
+              <span data-i18n="health.discogsTokenLabel">Discogs token (optional)</span>
+              <span id="badgeDiscogsToken" style="color:var(--green);font-size:11px;"></span>
+            </label>
+            <input id="cfgDiscogsToken" type="password" autocomplete="new-password" data-i18n-placeholder="common.keepEmpty" placeholder="Leave empty to keep">
+          </div>
+          <button type="submit" class="btn-secondary" id="btnSaveDiscogs" data-i18n="health.discogsSaveBtn">Save Discogs token</button>
+          <button type="button" class="btn-secondary" id="btnClearDiscogs" data-i18n="health.discogsClearBtn">Remove token</button>
+        </form>
+        <div id="healthConfigStatus" class="status-banner hidden"></div>
+
+        <div class="health-audit-panel">
+          <div class="audit-progress-row">
+            <div class="progress-track"><div class="progress-fill" id="healthAuditProgressBar" style="width:0%;"></div></div>
+            <span class="audit-progress-text" id="healthAuditProgressText" data-i18n="health.auditIdle">Not started</span>
+          </div>
+          <div class="health-source-stats" id="healthSourceStats" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:12px;"></div>
+          <div id="healthAuditRemainingWrap" class="health-remaining hidden">
+            <div class="health-remaining-title" id="healthAuditRemainingTitle"></div>
+            <div class="list-box" id="healthAuditRemainingList"></div>
+          </div>
+        </div>
+
+        <div class="health-audit-panel" id="healthDspPanel" style="margin-top:10px;">
+          <div class="audit-progress-row">
+            <strong data-i18n="health.dspTitle">Local Audio DSP</strong>
+            <button type="button" class="btn-secondary" id="btnToggleDsp" data-i18n="health.dspStart">Start DSP scan</button>
+          </div>
+          <div class="audit-progress-row" style="margin-top:8px;">
+            <div class="progress-track"><div class="progress-fill" id="healthDspProgressBar" style="width:0%;"></div></div>
+            <span class="audit-progress-text" id="healthDspProgressText" data-i18n="health.dspIdle">DSP not started</span>
+          </div>
+          <div id="healthDspDetails" style="margin-top:6px;color:var(--muted);font-size:12px;"></div>
         </div>
 
         <div id="healthOverridePanel" class="override-panel hidden">

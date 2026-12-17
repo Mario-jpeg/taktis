@@ -17,6 +17,7 @@ const DEFAULT_SKIP_DEBOUNCE_MS = 2500;
 const DEFAULT_PREFETCH_THRESHOLD = 0.75;
 const DEFAULT_HOURLY_CAP = 60;
 const DEFAULT_DAILY_CAP = 200;
+const MANUAL_REPLENISH_HOURLY_CAP = 120;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DIAGNOSTIC_EVENTS = 60;
@@ -103,6 +104,7 @@ class DiscoveryGuard {
       allowed: false,
       reason,
       maxNewDiscoveries: 0,
+      cacheAllowed: true,
       ...extra,
     };
   }
@@ -127,6 +129,9 @@ class DiscoveryGuard {
       connectorConfigured = true,
       isSkip = false,
       isPrefetch = false,
+      isReplenish = false,
+      isInitialAutoplay = false,
+      cacheSparse = false,
       playbackProgress = null,
       nowMs = Date.now(),
     } = opts;
@@ -156,7 +161,10 @@ class DiscoveryGuard {
       }
     }
 
-    if ((isPrefetch || playbackProgress !== null) && typeof playbackProgress === 'number' && Number.isFinite(playbackProgress)) {
+    // Manual replenish and a sparse-cache initial autoplay queue bypass only the
+    // 75% prefetch guard. Skip debounce and hourly/daily caps still apply.
+    const initialAutoplayBootstrap = Boolean(isInitialAutoplay && cacheSparse);
+    if (!isReplenish && !initialAutoplayBootstrap && (isPrefetch || playbackProgress !== null) && typeof playbackProgress === 'number' && Number.isFinite(playbackProgress)) {
       if (playbackProgress >= 0 && playbackProgress < this.prefetchThreshold) {
         return this._block(
           key,
@@ -173,18 +181,19 @@ class DiscoveryGuard {
     }
 
     const { hourlyUsed, dailyUsed } = this._pruneWindow(st, nowMs);
+    const effectiveHourlyCap = isReplenish ? Math.max(this.hourlyCap, MANUAL_REPLENISH_HOURLY_CAP) : this.hourlyCap;
 
-    if (hourlyUsed >= this.hourlyCap) {
+    if (hourlyUsed >= effectiveHourlyCap) {
       return this._block(
         key,
         st,
         'soft_cap_hourly',
         {
           hourlyUsed,
-          hourlyCap: this.hourlyCap,
+          hourlyCap: effectiveHourlyCap,
           dailyUsed,
           dailyCap: this.dailyCap,
-          detail: `hourly=${hourlyUsed}/${this.hourlyCap}`,
+          detail: `hourly=${hourlyUsed}/${effectiveHourlyCap}`,
         },
         nowMs
       );
@@ -206,16 +215,20 @@ class DiscoveryGuard {
       );
     }
 
-    const remaining = Math.max(0, Math.min(this.hourlyCap - hourlyUsed, this.dailyCap - dailyUsed));
-    const maxNewDiscoveries = isPrefetch ? Math.min(1, remaining) : remaining;
+    const remaining = Math.max(0, Math.min(effectiveHourlyCap - hourlyUsed, this.dailyCap - dailyUsed));
+    const maxNewDiscoveries = isPrefetch && !isReplenish && !initialAutoplayBootstrap ? Math.min(1, remaining) : remaining;
 
     return {
       allowed: true,
       reason: 'ok',
       maxNewDiscoveries,
       isPrefetch: Boolean(isPrefetch),
+      isReplenish: Boolean(isReplenish),
+      isInitialAutoplay: Boolean(isInitialAutoplay),
+      cacheSparse: Boolean(cacheSparse),
+      cacheAllowed: true,
       hourlyUsed,
-      hourlyCap: this.hourlyCap,
+      hourlyCap: effectiveHourlyCap,
       dailyUsed,
       dailyCap: this.dailyCap,
     };
@@ -298,4 +311,5 @@ module.exports = {
   DEFAULT_PREFETCH_THRESHOLD,
   DEFAULT_HOURLY_CAP,
   DEFAULT_DAILY_CAP,
+  MANUAL_REPLENISH_HOURLY_CAP,
 };

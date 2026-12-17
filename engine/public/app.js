@@ -172,6 +172,51 @@
       'health.filterUnparsed': 'Unparsed title',
       'health.searchPlaceholder': 'Filter by artist, title, genre...',
       'health.refreshBtn': 'Refresh audit',
+      'health.auditRepairBtn': 'Check & Repair NAS Metadata',
+      'health.schemaV14': 'Schema v14 (Spotify calibrated)',
+      'health.schemaV12': 'Schema v12 (Legacy)',
+      'health.forceRebuildBtn': 'Rebuild all passports on the selected schema',
+      'health.schemaSaved': 'Active schema saved: v{version}',
+      'health.schemaSaveFailed': 'Unable to save the active schema',
+      'health.rebuildStarted': 'Forced passport rebuild started in background (schema v{version})',
+      'health.rebuildProgress': 'Rebuilding {processed}/{total} ({percent}%) — regenerated {repaired}',
+      'health.diskChecking': 'Disk write: checking...',
+      'health.diskOk': 'Atomic write OK ({count} passports)',
+      'health.diskErr': 'Disk write error',
+      'health.auditIdle': 'Not started',
+      'health.auditProgress': 'Repairing {processed}/{total} ({percent}%) — fixed {repaired}',
+      'health.wikidataProgress': 'Wikidata pre-pass: {processed}/{total} artists — batch {batches}/{totalBatches}, resolved {resolved}',
+      'health.auditCurrent': 'Current: {artist} - {title}',
+      'health.auditDone': 'Repair complete: {repaired} fixed, {remaining} need manual fix',
+      'health.auditStarted': 'Metadata repair started in background',
+      'health.auditFailed': 'Metadata repair failed',
+      'health.sourcesTitle': 'Tracks resolved by source (run / passports):',
+      'health.sourceWikidata': 'Wikidata',
+      'health.sourceAcousticbrainz': 'AcousticBrainz',
+      'health.sourceMusicbrainz': 'MusicBrainz',
+      'health.sourceDeezer': 'Deezer',
+      'health.sourceDiscogs': 'Discogs',
+      'health.sourceItunes': 'iTunes',
+      'health.sourceLrclib': 'LRCLIB',
+      'health.sourceListenbrainz': 'ListenBrainz',
+      'health.sourceLocalDsp': 'Local DSP',
+      'health.dspTitle': 'Local Audio DSP',
+      'health.dspStart': 'Start DSP scan',
+      'health.dspPause': 'Pause DSP scan',
+      'health.dspIdle': 'DSP not started',
+      'health.dspProgress': 'Local DSP: {analyzed}/{total} analyzed ({percent}%) — {queued} queued',
+      'health.dspCurrent': 'Current: {artist} - {title}',
+      'health.dspFailed': '{count} unreadable/failed',
+      'health.discogsTokenLabel': 'Discogs token (optional)',
+      'health.discogsActive': 'Active token',
+      'health.applyArtistBtn': 'Apply to whole artist',
+      'health.applyArtistOk': 'Language/genre applied to {count} tracks by {artist}',
+      'health.discogsSaveBtn': 'Save Discogs token',
+      'health.discogsClearBtn': 'Remove token',
+      'health.discogsSavedToast': 'Discogs token saved',
+      'health.discogsClearedToast': 'Discogs token removed',
+      'health.discogsSaveErr': 'Unable to save the Discogs token',
+      'health.remainingTitle': 'Tracks still needing manual correction ({count})',
       'health.loading': 'Loading metadata health...',
       'health.empty': 'No tracks match this filter.',
       'health.reenrichBtn': 'Re-enrich',
@@ -364,6 +409,51 @@
       'health.filterUnparsed': 'Titolo non pulito',
       'health.searchPlaceholder': 'Filtra per artista, titolo, genere...',
       'health.refreshBtn': 'Aggiorna audit',
+      'health.auditRepairBtn': 'Controlla & Ripara Metadati NAS',
+      'health.schemaV14': 'Schema v14 (Calibrato Spotify)',
+      'health.schemaV12': 'Schema v12 (Legacy)',
+      'health.forceRebuildBtn': 'Rigenera tutti i passaporti sullo schema selezionato',
+      'health.schemaSaved': 'Schema attivo salvato: v{version}',
+      'health.schemaSaveFailed': 'Impossibile salvare lo schema attivo',
+      'health.rebuildStarted': 'Rigenerazione forzata avviata in background (schema v{version})',
+      'health.rebuildProgress': 'Rigenerazione {processed}/{total} ({percent}%) — rigenerati {repaired}',
+      'health.diskChecking': 'Scrittura disco: verifica...',
+      'health.diskOk': 'Scrittura atomica OK ({count} passaporti)',
+      'health.diskErr': 'Errore scrittura disco',
+      'health.auditIdle': 'Non avviata',
+      'health.auditProgress': 'Riparazione {processed}/{total} ({percent}%) — corretti {repaired}',
+      'health.wikidataProgress': 'Pre-pass Wikidata: {processed}/{total} artisti — batch {batches}/{totalBatches}, risolti {resolved}',
+      'health.auditCurrent': 'In corso: {artist} - {title}',
+      'health.auditDone': 'Riparazione completata: {repaired} corretti, {remaining} da correggere a mano',
+      'health.auditStarted': 'Riparazione metadati avviata in background',
+      'health.auditFailed': 'Riparazione metadati fallita',
+      'health.sourcesTitle': 'Brani risolti per fonte (esecuzione / passaporti):',
+      'health.sourceWikidata': 'Wikidata',
+      'health.sourceAcousticbrainz': 'AcousticBrainz',
+      'health.sourceMusicbrainz': 'MusicBrainz',
+      'health.sourceDeezer': 'Deezer',
+      'health.sourceDiscogs': 'Discogs',
+      'health.sourceItunes': 'iTunes',
+      'health.sourceLrclib': 'LRCLIB',
+      'health.sourceListenbrainz': 'ListenBrainz',
+      'health.sourceLocalDsp': 'DSP Locale',
+      'health.dspTitle': 'DSP Audio Locale',
+      'health.dspStart': 'Avvia scansione DSP',
+      'health.dspPause': 'Pausa scansione DSP',
+      'health.dspIdle': 'DSP non avviato',
+      'health.dspProgress': 'DSP locale: {analyzed}/{total} analizzati ({percent}%) — {queued} in coda',
+      'health.dspCurrent': 'In corso: {artist} - {title}',
+      'health.dspFailed': '{count} non leggibili/falliti',
+      'health.discogsTokenLabel': 'Token Discogs (opzionale)',
+      'health.discogsActive': 'Token attivo',
+      'health.applyArtistBtn': 'Applica lingua/genere a tutto l\'artista',
+      'health.applyArtistOk': 'Lingua/genere applicati a {count} brani di {artist}',
+      'health.discogsSaveBtn': 'Salva token Discogs',
+      'health.discogsClearBtn': 'Rimuovi token',
+      'health.discogsSavedToast': 'Token Discogs salvato',
+      'health.discogsClearedToast': 'Token Discogs rimosso',
+      'health.discogsSaveErr': 'Impossibile salvare il token Discogs',
+      'health.remainingTitle': 'Brani che restano da correggere a mano ({count})',
       'health.loading': 'Caricamento salute metadati...',
       'health.empty': 'Nessun brano corrisponde a questo filtro.',
       'health.reenrichBtn': 'Riarricchisci',
@@ -561,6 +651,8 @@
     applyTranslations();
     loadOverview(true);
     loadMetadataHealth();
+    loadMetadataAuditStatus();
+    loadAudioDspStatus();
     loadUserDossiers();
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(() => loadOverview(false), 15000);
@@ -630,6 +722,7 @@
       $('cfgLfmUser').value = cfg.lastfmUser || '';
       if ($('cfgAudioMuseUrl')) $('cfgAudioMuseUrl').value = cfg.audioMuseUrl || '';
       if ($('cfgAudioMuseWeight')) $('cfgAudioMuseWeight').value = cfg.audioMuseWeight ?? 0.15;
+      if ($('healthSchemaSelect') && cfg.passportSchemaVersion) $('healthSchemaSelect').value = String(cfg.passportSchemaVersion);
       if ($('cfgTcMinPlays')) $('cfgTcMinPlays').value = cfg.timeCapsuleMinPlays ?? 5;
       if ($('cfgTcMinDays')) $('cfgTcMinDays').value = cfg.timeCapsuleMinDays ?? 90;
 
@@ -643,6 +736,10 @@
     }
     $('badgeSubPass').textContent = cfg.hasSubsonicPass ? t('common.setF') : '';
     $('badgeLbToken').textContent = cfg.hasListenbrainzToken ? t('common.setM') : '';
+    if ($('badgeDiscogsToken')) {
+      $('badgeDiscogsToken').textContent = cfg.hasDiscogsToken ? t('health.discogsActive') : '';
+      $('badgeDiscogsToken').style.color = cfg.hasDiscogsToken ? 'var(--green)' : '';
+    }
     $('badgeLfmKey').textContent = cfg.hasLastfmApiKey ? t('common.setF') : '';
 
     if ($('pillAudioMuseStatus')) {
@@ -763,6 +860,69 @@
     return t('health.tipHealthy');
   }
 
+  let audioDspPollTimer = null;
+  let lastAudioDspStatus = null;
+
+  function scheduleAudioDspPoll() {
+    if (!lastAudioDspStatus?.running || audioDspPollTimer) return;
+    audioDspPollTimer = setTimeout(async () => {
+      audioDspPollTimer = null;
+      await loadAudioDspStatus();
+    }, 1500);
+  }
+
+  function renderAudioDspStatus(dsp) {
+    if (!dsp) return;
+    lastAudioDspStatus = dsp;
+    const total = Math.max(0, Number(dsp.total) || 0);
+    const analyzed = Math.max(0, Number(dsp.analyzed) || 0);
+    const percent = total > 0 ? Math.min(100, Math.round((analyzed / total) * 1000) / 10) : 0;
+    if ($('healthDspProgressBar')) $('healthDspProgressBar').style.width = `${percent}%`;
+    if ($('healthDspProgressText')) {
+      $('healthDspProgressText').textContent = dsp.startedAt || dsp.running
+        ? t('health.dspProgress', { analyzed, total, percent, queued: dsp.queued || 0 })
+        : t('health.dspIdle');
+    }
+    if ($('btnToggleDsp')) {
+      $('btnToggleDsp').textContent = t(dsp.running ? 'health.dspPause' : 'health.dspStart');
+      $('btnToggleDsp').disabled = total === 0 && !dsp.running;
+    }
+    if ($('healthDspDetails')) {
+      const parts = [];
+      if (dsp.current?.artist) parts.push(t('health.dspCurrent', { artist: dsp.current.artist, title: dsp.current.title || '' }));
+      if (Number(dsp.failed) > 0) parts.push(t('health.dspFailed', { count: dsp.failed }));
+      $('healthDspDetails').textContent = parts.join(' · ');
+    }
+    scheduleAudioDspPoll();
+  }
+
+  async function loadAudioDspStatus() {
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/metadata-health/dsp', { method: 'GET' });
+      if (ok && data.ok) renderAudioDspStatus(data.audioDsp);
+    } catch (err) {
+      console.warn('Audio DSP status failed:', err);
+    }
+  }
+
+  async function toggleAudioDsp() {
+    const btn = $('btnToggleDsp');
+    if (btn) btn.disabled = true;
+    try {
+      const action = lastAudioDspStatus?.running ? 'pause' : 'start';
+      const { ok, data } = await apiFetch('/api/dashboard/metadata-health/dsp', {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      });
+      if (ok && data.ok) {
+        renderAudioDspStatus(data.audioDsp);
+        if (action === 'start') scheduleAudioDspPoll();
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function renderMetadataHealth(data) {
     if (!data) return;
     lastHealthData = data;
@@ -771,6 +931,7 @@
     if ($('healthKpiComplete')) $('healthKpiComplete').textContent = `${kpi.complete?.count ?? 0} (${kpi.complete?.percent ?? 0}%)`;
     if ($('healthKpiPartial')) $('healthKpiPartial').textContent = `${kpi.partial?.count ?? 0} (${kpi.partial?.percent ?? 0}%)`;
     if ($('healthKpiNeeds')) $('healthKpiNeeds').textContent = `${kpi.needsImprovement?.count ?? 0} (${kpi.needsImprovement?.percent ?? 0}%)`;
+    renderAudioDspStatus(data.audioDsp);
 
     if (Array.isArray(data.availableGenres) && $('healthGenreDatalist') && $('healthGenreDatalist').children.length === 0) {
       $('healthGenreDatalist').innerHTML = data.availableGenres.map((g) => `<option value="${escapeHtml(g)}"></option>`).join('');
@@ -800,6 +961,7 @@
         <div class="health-actions">
           <button type="button" class="btn-secondary btn-reenrich" data-id="${escapeHtml(it.id)}" data-title="${escapeHtml(it.title)}">${escapeHtml(t('health.reenrichBtn'))}</button>
           <button type="button" class="btn-secondary btn-override" data-id="${escapeHtml(it.id)}" data-title="${escapeHtml(it.artist + ' - ' + it.title)}" data-genre="${escapeHtml(it.primaryGenre || '')}" data-year="${escapeHtml(it.year || '')}" data-scene="${escapeHtml(it.scene || 'global')}">${escapeHtml(t('health.overrideBtn'))}</button>
+          <button type="button" class="btn-secondary btn-apply-artist" data-id="${escapeHtml(it.id)}" data-artist="${escapeHtml(it.artist || '')}" data-lang="${escapeHtml(it.vocalLanguage || '')}" data-genre="${escapeHtml(it.primaryGenre || '')}" data-title="${escapeHtml(it.artist || '')}">${escapeHtml(t('health.applyArtistBtn'))}</button>
         </div>
       </div>`;
     }).join('');
@@ -814,6 +976,192 @@
       if (ok && data.ok) renderMetadataHealth(data);
     } catch (err) {
       console.warn('Metadata health refresh failed:', err);
+    }
+  }
+
+  let metadataAuditPollTimer = null;
+  let metadataAuditWasRunning = false;
+  function renderMetadataAuditStatus(data) {
+    const disk = data.diskWrite || data.lastSave || null;
+    const badge = $('healthDiskBadge');
+    if (badge) {
+      if (!disk) {
+        badge.textContent = t('health.diskChecking');
+        badge.className = 'pill';
+      } else if (disk.ok) {
+        badge.textContent = t('health.diskOk', { count: disk.count ?? disk.saved ?? 0 });
+        badge.className = 'pill ok';
+      } else {
+        badge.textContent = t('health.diskErr');
+        badge.className = 'pill';
+      }
+    }
+    const bar = $('healthAuditProgressBar');
+    const txt = $('healthAuditProgressText');
+    const progress = Math.max(0, Math.min(100, Number(data.percent) || 0));
+    if (bar) bar.style.width = `${progress}%`;
+    if (txt) {
+      if (data.running && data.phase === 'wikidata') {
+        const wp = data.wikidataPrepass || {};
+        txt.textContent = t('health.wikidataProgress', {
+          processed: wp.processedArtists || 0,
+          total: wp.totalArtists || wp.fetched || wp.queried || 0,
+          batches: wp.batches || 0,
+          totalBatches: wp.totalBatches || 0,
+          resolved: wp.resolved || 0,
+        });
+      } else if (data.running) {
+        let line = t(data.forceRebuild ? 'health.rebuildProgress' : 'health.auditProgress', { processed: data.processed || 0, total: data.total || 0, percent: progress, repaired: data.repaired || 0 });
+        if (data.current?.artist) line += ` · ${t('health.auditCurrent', { artist: data.current.artist, title: data.current.title || '' })}`;
+        txt.textContent = line;
+      } else if (data.phase === 'completed') {
+        txt.textContent = t('health.auditDone', { repaired: data.repaired || 0, remaining: data.remaining || 0 });
+      } else if (data.phase === 'error') {
+        txt.textContent = data.error || t('health.auditFailed');
+      } else {
+        txt.textContent = t('health.auditIdle');
+      }
+    }
+    const srcEl = $('healthSourceStats');
+    if (srcEl) {
+      const runSrc = data.sourceStats || {};
+      const totalSrc = data.passportSourceCounts || {};
+      const defs = [
+        ['wikidata', 'health.sourceWikidata'],
+        ['acousticbrainz', 'health.sourceAcousticbrainz'],
+        ['musicbrainz', 'health.sourceMusicbrainz'],
+        ['deezer', 'health.sourceDeezer'],
+        ['discogs', 'health.sourceDiscogs'],
+        ['itunes', 'health.sourceItunes'],
+        ['lrclib', 'health.sourceLrclib'],
+        ['listenbrainz', 'health.sourceListenbrainz'],
+        ['local_dsp', 'health.sourceLocalDsp'],
+      ];
+      srcEl.innerHTML = `<span style="color:var(--muted);">${escapeHtml(t('health.sourcesTitle'))}</span>` + defs.map(([key, labelKey]) =>
+        `<span class="pill">${escapeHtml(t(labelKey))}: <strong>${Number(runSrc[key]) || 0}</strong> / ${Number(totalSrc[key]) || 0}</span>`
+      ).join('');
+    }
+    const wrap = $('healthAuditRemainingWrap');
+    const title = $('healthAuditRemainingTitle');
+    const listEl = $('healthAuditRemainingList');
+    if (!wrap || !title || !listEl) return;
+    const remaining = Array.isArray(data.remainingManual) ? data.remainingManual : [];
+    if (remaining.length === 0) {
+      wrap.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('hidden');
+    title.textContent = t('health.remainingTitle', { count: data.remaining || remaining.length });
+    listEl.innerHTML = remaining.map((it) => {
+      const warns = Array.isArray(it.metadataWarnings) ? it.metadataWarnings : [];
+      if (it.missingVocalLanguage) warns.push('missing_vocal_language');
+      const badges = warns.map((w) => `<span class="badge-warn">${escapeHtml(w)}</span>`).join('');
+      return `<div class="list-item"><div><strong>${escapeHtml(it.artist || '')}</strong> — ${escapeHtml(it.title || '')}<div class="health-badges">${badges}</div></div></div>`;
+    }).join('');
+  }
+
+  async function loadMetadataAuditStatus() {
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/metadata-health/audit-status', { method: 'GET' });
+      if (ok && data.ok) {
+        renderMetadataAuditStatus(data);
+        if (data.running) {
+          metadataAuditWasRunning = true;
+          if (!metadataAuditPollTimer) {
+            metadataAuditPollTimer = setTimeout(async () => {
+              metadataAuditPollTimer = null;
+              await loadMetadataAuditStatus();
+            }, 1000);
+          }
+        } else if (metadataAuditWasRunning) {
+          metadataAuditWasRunning = false;
+          loadMetadataHealth();
+        }
+      }
+    } catch (err) {
+      console.warn('Metadata audit status failed:', err);
+    }
+  }
+
+  async function isAuditStillRunning() {
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/metadata-health/audit-status', { method: 'GET' });
+      return Boolean(ok && data.ok && data.running);
+    } catch {
+      return false;
+    }
+  }
+
+  async function startMetadataAuditRepair() {
+    const btn = $('btnAuditRepair');
+    if (btn) btn.disabled = true;
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/metadata-health/audit-repair', { method: 'POST', body: JSON.stringify({}) });
+      if (ok && data.ok) {
+        showToast(t('health.auditStarted'));
+        renderMetadataAuditStatus(data);
+        if (!metadataAuditPollTimer) {
+          metadataAuditPollTimer = setTimeout(async () => {
+            metadataAuditPollTimer = null;
+            await loadMetadataAuditStatus();
+          }, 700);
+        }
+      } else {
+        showToast(data.error || t('health.auditFailed'));
+      }
+    } catch (err) {
+      showToast(err?.message || t('health.auditFailed'));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function saveHealthSchema() {
+    const sel = $('healthSchemaSelect');
+    if (!sel) return;
+    const version = Number(sel.value) === 12 ? 12 : 14;
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/config', {
+        method: 'POST',
+        body: JSON.stringify({ passportSchemaVersion: version }),
+      });
+      if (ok && data.ok) {
+        showToast(t('health.schemaSaved', { version }));
+      } else {
+        showToast((data && data.error) || t('health.schemaSaveFailed'));
+      }
+    } catch (err) {
+      showToast(err?.message || t('health.schemaSaveFailed'));
+    }
+  }
+
+  async function startForceRebuild() {
+    const btn = $('btnForceRebuild');
+    const sel = $('healthSchemaSelect');
+    const version = sel && Number(sel.value) === 12 ? 12 : 14;
+    if (btn) btn.disabled = true;
+    try {
+      const { ok, data } = await apiFetch('/api/dashboard/metadata-health/audit-repair', {
+        method: 'POST',
+        body: JSON.stringify({ forceRebuild: true, schemaVersion: version }),
+      });
+      if (ok && data.ok) {
+        showToast(t('health.rebuildStarted', { version }));
+        renderMetadataAuditStatus(data);
+        if (!metadataAuditPollTimer) {
+          metadataAuditPollTimer = setTimeout(async () => {
+            metadataAuditPollTimer = null;
+            await loadMetadataAuditStatus();
+          }, 700);
+        }
+      } else {
+        showToast((data && data.error) || t('health.auditFailed'));
+      }
+    } catch (err) {
+      showToast(err?.message || t('health.auditFailed'));
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -1270,12 +1618,73 @@
   $('btnRefreshAll').addEventListener('click', () => {
     loadOverview(false);
     loadMetadataHealth();
+    loadMetadataAuditStatus();
     loadUserDossiers();
   });
 
+  if ($('discogsForm')) {
+    $('discogsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = $('cfgDiscogsToken');
+      const token = input ? input.value.trim() : '';
+      if (!token) {
+        setStatusBanner('healthConfigStatus', 'err', t('health.discogsSaveErr'));
+        return;
+      }
+      const btn = $('btnSaveDiscogs');
+      if (btn) btn.disabled = true;
+      try {
+        const { ok, data } = await apiFetch('/api/dashboard/config', {
+          method: 'POST',
+          body: JSON.stringify({ discogsToken: token }),
+        });
+        if (!ok || !data.ok) {
+          setStatusBanner('healthConfigStatus', 'err', (data && data.error) || t('health.discogsSaveErr'));
+        } else {
+          if (input) input.value = '';
+          setStatusBanner('healthConfigStatus', 'ok', t('health.discogsSavedToast'));
+          showToast(t('health.discogsSavedToast'));
+          await loadOverview(true);
+        }
+      } catch (err) {
+        setStatusBanner('healthConfigStatus', 'err', err?.message || t('health.discogsSaveErr'));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+  if ($('btnClearDiscogs')) {
+    $('btnClearDiscogs').addEventListener('click', async () => {
+      const btn = $('btnClearDiscogs');
+      if (btn) btn.disabled = true;
+      try {
+        const { ok, data } = await apiFetch('/api/dashboard/config', {
+          method: 'POST',
+          body: JSON.stringify({ clearDiscogsToken: true }),
+        });
+        if (!ok || !data.ok) {
+          setStatusBanner('healthConfigStatus', 'err', (data && data.error) || t('health.discogsSaveErr'));
+        } else {
+          if ($('cfgDiscogsToken')) $('cfgDiscogsToken').value = '';
+          setStatusBanner('healthConfigStatus', 'ok', t('health.discogsClearedToast'));
+          showToast(t('health.discogsClearedToast'));
+          await loadOverview(true);
+        }
+      } catch (err) {
+        setStatusBanner('healthConfigStatus', 'err', err?.message || t('health.discogsSaveErr'));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  if ($('btnToggleDsp')) $('btnToggleDsp').addEventListener('click', toggleAudioDsp);
+  if ($('btnAuditRepair')) $('btnAuditRepair').addEventListener('click', startMetadataAuditRepair);
+  if ($('btnForceRebuild')) $('btnForceRebuild').addEventListener('click', startForceRebuild);
+  if ($('healthSchemaSelect')) $('healthSchemaSelect').addEventListener('change', saveHealthSchema);
+  if ($('btnRefreshHealth')) $('btnRefreshHealth').addEventListener('click', () => { loadMetadataHealth(); loadMetadataAuditStatus(); });
   if ($('healthFilterSelect')) $('healthFilterSelect').addEventListener('change', loadMetadataHealth);
   if ($('healthSearchInput')) $('healthSearchInput').addEventListener('input', loadMetadataHealth);
-  if ($('btnRefreshHealth')) $('btnRefreshHealth').addEventListener('click', loadMetadataHealth);
   if ($('btnRefreshDossiers')) $('btnRefreshDossiers').addEventListener('click', loadUserDossiers);
   if ($('dossierUserSelect')) $('dossierUserSelect').addEventListener('change', () => renderUserDossiers(lastDossiersData || []));
 
@@ -1330,6 +1739,30 @@
           }
         } finally {
           reBtn.disabled = false;
+        }
+        return;
+      }
+      const applyBtn = e.target.closest('.btn-apply-artist');
+      if (applyBtn) {
+        applyBtn.disabled = true;
+        try {
+          const artist = applyBtn.getAttribute('data-artist') || applyBtn.getAttribute('data-title') || '';
+          const payload = {
+            trackId: applyBtn.getAttribute('data-id'),
+            artist,
+            vocalLanguage: applyBtn.getAttribute('data-lang') || undefined,
+            primaryGenre: applyBtn.getAttribute('data-genre') || undefined,
+          };
+          const { ok, data } = await apiFetch('/api/dashboard/metadata-health/artist-apply', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          if (ok && data.ok) {
+            showToast(t('health.applyArtistOk', { artist, count: data.updated || 0 }));
+            await loadMetadataHealth();
+          }
+        } finally {
+          applyBtn.disabled = false;
         }
         return;
       }

@@ -19,8 +19,11 @@ const fs = require('fs');
 const path = require('path');
 
 const GENRE_ATLAS_PATH = path.join(__dirname, 'data', 'genre_atlas.json');
-const DIFF_MACRO_PENALTY = 0.28;
-const MACRO_VETO_THRESHOLD = 0.20;
+const GENRE_MATRIX_DATA_PATH = path.join(__dirname, 'genre_matrix_data.json');
+const MATRIX_DATA = JSON.parse(fs.readFileSync(GENRE_MATRIX_DATA_PATH, 'utf8'));
+const DIFF_MACRO_PENALTY = Number(MATRIX_DATA.diffMacroPenalty) || 0.28;
+const MACRO_VETO_THRESHOLD = Number(MATRIX_DATA.macroVetoThreshold) || 0.20;
+const SONIC_PAIR_OVERRIDES = MATRIX_DATA.sonicPairOverrides || {};
 
 /**
  * Universal Macro-Family Compatibility Matrix (symmetric).
@@ -29,7 +32,7 @@ const MACRO_VETO_THRESHOLD = 0.20;
  *   - Mathematical veto between incompatible families: 0.05 .. 0.10
  * Replaces per-genre `if` patches across queue & discovery engines.
  */
-const MACRO_COMPATIBILITY_MATRIX = {
+const MACRO_COMPATIBILITY_MATRIX = MATRIX_DATA.macroCompatibilityMatrix || {
   blues: {
     blues: 1.0, rock: 0.80, 'funk-soul': 0.82, jazz: 0.80, italian: 0.72, indie: 0.65,
     pop: 0.10, electronic: 0.07, hiphop: 0.08, metal: 0.09, latin: 0.10, classical: 0.10, comedy: 0.06, specialty: 0.05,
@@ -131,7 +134,7 @@ function isMacroVetoed(gA, gB) {
 }
 
 function loadGenreAtlas() {
-  const raw = JSON.parse(fs.readFileSync(GENRE_ATLAS_PATH, 'utf8'));
+  const raw = MATRIX_DATA.nodes || JSON.parse(fs.readFileSync(GENRE_ATLAS_PATH, 'utf8'));
   const nodes = {};
   for (const [slug, entry] of Object.entries(raw || {})) {
     if (!entry || !Array.isArray(entry.coords)) continue;
@@ -295,7 +298,12 @@ const RAW_TAG_ALIASES = {
   'adult contemporary': 'adult-contemporary',
   'hyperpop': 'hyperpop',
   'hyper-pop': 'hyperpop',
-  'deconstructed club': 'hyperpop',
+  'deconstructed club': 'deconstructed-club',
+  'deconstructed': 'deconstructed-club',
+  'hip-house': 'hip-house',
+  'hip house': 'hip-house',
+  'hiphouse': 'hip-house',
+  'hip hop house': 'hip-house',
   'pc music': 'hyperpop',
   'brat': 'hyperpop',
   'bubblegum bass': 'bubblegum-bass',
@@ -582,6 +590,37 @@ const TOKEN_GENRE_FALLBACKS = {
 
 const ALL_GENRE_IDS = Object.keys(GENRE_NODES);
 const GENRE_INDEX = new Map(ALL_GENRE_IDS.map((id, idx) => [id, idx]));
+const GENRE_COUNT = ALL_GENRE_IDS.length;
+const hopMatrix = new Uint8Array(GENRE_COUNT * GENRE_COUNT);
+const compatMatrix = new Float32Array(GENRE_COUNT * GENRE_COUNT);
+
+const byGenre = GENRE_INDEX;
+const byMacro = new Map();
+for (const [slug, node] of Object.entries(GENRE_NODES)) {
+  const macro = String(node.macro || node.family || 'other');
+  if (!byMacro.has(macro)) byMacro.set(macro, []);
+  byMacro.get(macro).push(GENRE_INDEX.get(slug));
+}
+const byScene = new Map();
+for (const [slug, node] of Object.entries(GENRE_NODES)) {
+  const scene = node.macro === 'italian' ? 'italian'
+    : slug === 'j-pop' || slug === 'city-pop' || slug === 'anime-ost' ? 'jpop'
+    : slug === 'k-pop' ? 'kpop'
+    : node.macro === 'latin' ? 'latin'
+    : slug === 'french-house' ? 'french'
+    : 'global';
+  if (!byScene.has(scene)) byScene.set(scene, []);
+  byScene.get(scene).push(GENRE_INDEX.get(slug));
+}
+function buildContextIndex(source) {
+  const index = new Map();
+  for (const [context, slugs] of Object.entries(source || {})) {
+    index.set(context, (slugs || []).map((slug) => GENRE_INDEX.get(slug)).filter((idx) => idx !== undefined));
+  }
+  return index;
+}
+const byEcosystem = buildContextIndex(MATRIX_DATA.ecosystemGenres);
+const bySeasonalLock = buildContextIndex(MATRIX_DATA.seasonalGenres);
 
 // Build symmetric adjacency map (so A->B guarantees B->A)
 const ADJACENCY = new Map();
@@ -603,6 +642,8 @@ let PATH_AFFINITY = new Map();
 
 function recomputeAllPairsAffinity() {
   PATH_AFFINITY = new Map();
+  hopMatrix.fill(255);
+  compatMatrix.fill(0);
   for (const startId of ALL_GENRE_IDS) {
     const best = new Map([[startId, 1.0]]);
     const hops = new Map([[startId, 0]]);
@@ -628,6 +669,16 @@ function recomputeAllPairsAffinity() {
       }
     }
     PATH_AFFINITY.set(startId, { best, hops, prev });
+    const startIndex = GENRE_INDEX.get(startId);
+    for (const endId of ALL_GENRE_IDS) {
+      const flatIndex = startIndex * GENRE_COUNT + GENRE_INDEX.get(endId);
+      hopMatrix[flatIndex] = hops.has(endId) ? hops.get(endId) : 255;
+    }
+  }
+  for (let a = 0; a < GENRE_COUNT; a++) {
+    for (let b = 0; b < GENRE_COUNT; b++) {
+      compatMatrix[a * GENRE_COUNT + b] = computeExactGenreProximity(ALL_GENRE_IDS[a], ALL_GENRE_IDS[b]);
+    }
   }
 }
 
@@ -704,13 +755,20 @@ function normalizeRawTagToGenre(rawTag) {
   if (RAW_TAG_ALIASES[cleaned]) return RAW_TAG_ALIASES[cleaned];
   if (RAW_TAG_ALIASES[slugged]) return RAW_TAG_ALIASES[slugged];
 
-  // Substring matching (longest alias first for specificity: "melodic death metal" before "metal")
+  // Substring matching (longest alias first for specificity: "melodic death metal" before "metal").
+  // Short aliases (e.g. "k pop", "k-pop", "kpop") require token boundaries so "folk pop" never matches "k-pop".
   let bestKey = null;
   for (const [alias, target] of Object.entries(RAW_TAG_ALIASES)) {
-    if (alias.length >= 4 && cleaned.includes(alias)) {
-      if (!bestKey || alias.length > bestKey.length) {
-        bestKey = alias;
-      }
+    if (alias.length < 4) continue;
+    let matched = false;
+    if (alias.length < 8) {
+      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      matched = new RegExp(`(?:^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'i').test(cleaned);
+    } else {
+      matched = cleaned.includes(alias);
+    }
+    if (matched && (!bestKey || alias.length > bestKey.length)) {
+      bestKey = alias;
     }
   }
   if (bestKey) return RAW_TAG_ALIASES[bestKey];
@@ -735,7 +793,17 @@ function compute3DCoordSimilarity(coordsA, coordsB) {
  * Resolve a canonical slug, alias, or unknown/compound genre name (via token-matching)
  * into a 3D descriptor `{ slug, macro, macros, coords, isExactNode }`.
  */
+const GENRE_DESCRIPTOR_CACHE = new Map();
 function resolveGenreDescriptor(rawOrSlug) {
+  if (!rawOrSlug || typeof rawOrSlug !== 'string') return null;
+  const cachedDesc = GENRE_DESCRIPTOR_CACHE.get(rawOrSlug);
+  if (cachedDesc !== undefined) return cachedDesc;
+  const computedDesc = resolveGenreDescriptorUncached(rawOrSlug);
+  if (computedDesc) GENRE_DESCRIPTOR_CACHE.set(rawOrSlug, computedDesc);
+  return computedDesc;
+}
+
+function resolveGenreDescriptorUncached(rawOrSlug) {
   if (!rawOrSlug || typeof rawOrSlug !== 'string') return null;
   const normInput = rawOrSlug
     .toLowerCase()
@@ -847,37 +915,63 @@ function resolveGenreDescriptor(rawOrSlug) {
  *   2. Fallback 3D Euclidean proximity with fixed macro-mismatch penalty (DIFF_MACRO_PENALTY)
  *   3. Token-matching vector fallback for unknown/compound genres
  */
+function getSonicPairOverride(gA, gB) {
+  const direct = SONIC_PAIR_OVERRIDES[`${gA}|${gB}`];
+  const reverse = SONIC_PAIR_OVERRIDES[`${gB}|${gA}`];
+  return Number.isFinite(direct) ? direct : (Number.isFinite(reverse) ? reverse : null);
+}
+
+function isSonicPairVetoed(gA, gB, threshold = 0.20) {
+  const override = getSonicPairOverride(gA, gB);
+  return override !== null && override <= threshold;
+}
+
+function computeExactGenreProximity(gA, gB) {
+  if (gA === gB) return 1.0;
+  const nodeA = GENRE_NODES[gA];
+  const nodeB = GENRE_NODES[gB];
+  if (!nodeA || !nodeB) return 0.15;
+  const sonicOverride = getSonicPairOverride(gA, gB);
+  if (sonicOverride !== null) return sonicOverride;
+  const macroA = nodeA.macro || nodeA.family || 'other';
+  const macroB = nodeB.macro || nodeB.family || 'other';
+  if (macroA === 'specialty' || macroB === 'specialty') return 0.05;
+
+  const macroCompat = getMacroCompatibility(macroA, macroB);
+  if (macroCompat <= MACRO_VETO_THRESHOLD) return macroCompat;
+
+  const graphScore = PATH_AFFINITY.get(gA)?.best?.get(gB) || 0.0;
+  const coordSim = compute3DCoordSimilarity(nodeA.coords, nodeB.coords);
+  if (graphScore > 0) {
+    const rawSim = Math.min(1.0, graphScore * 0.85 + coordSim * 0.15);
+    return macroA === macroB ? rawSim : Math.min(rawSim, rawSim * (0.35 + 0.65 * macroCompat));
+  }
+  if (macroA !== macroB) return Math.max(0.05, Math.min(0.65, coordSim * macroCompat));
+  return Math.max(0.15, Math.min(0.65, coordSim));
+}
+
 function getGenreProximity(gA, gB) {
   if (!gA || !gB) return 0.15;
   if (gA === gB) return 1.0;
+
+  // Fast RAM path for canonical genre slugs (precomputed compatMatrix, zero allocations)
+  const fastIndexA = GENRE_INDEX.get(gA);
+  const fastIndexB = GENRE_INDEX.get(gB);
+  if (fastIndexA !== undefined && fastIndexB !== undefined) {
+    return compatMatrix[fastIndexA * GENRE_COUNT + fastIndexB];
+  }
 
   const descA = resolveGenreDescriptor(gA);
   const descB = resolveGenreDescriptor(gB);
   if (!descA || !descB) return 0.15;
 
   if (descA.isExactNode && descB.isExactNode) {
-    if (descA.slug === descB.slug) return 1.0;
-    if (descA.macro === 'specialty' || descB.macro === 'specialty') return 0.05;
-
-    const macroCompat = getMacroCompatibility(descA.macro, descB.macro);
-    if (macroCompat <= MACRO_VETO_THRESHOLD) {
-      // Universal mathematical veto between incompatible macro-families (0.05..0.10)
-      return macroCompat;
+    const indexA = GENRE_INDEX.get(descA.slug);
+    const indexB = GENRE_INDEX.get(descB.slug);
+    if (indexA !== undefined && indexB !== undefined) {
+      return compatMatrix[indexA * GENRE_COUNT + indexB];
     }
-
-    const graphScore = PATH_AFFINITY.get(descA.slug)?.best?.get(descB.slug) || 0.0;
-    const coordSim = compute3DCoordSimilarity(descA.coords, descB.coords);
-
-    if (graphScore > 0) {
-      const rawSim = Math.min(1.0, graphScore * 0.85 + coordSim * 0.15);
-      return descA.macro === descB.macro ? rawSim : Math.min(rawSim, rawSim * (0.35 + 0.65 * macroCompat));
-    }
-
-    // Fallback 3D when disconnected (> 3 hops): scaled by universal macro compatibility
-    if (descA.macro !== descB.macro) {
-      return Math.max(0.05, Math.min(0.65, coordSim * macroCompat));
-    }
-    return Math.max(0.15, Math.min(0.65, coordSim));
+    return computeExactGenreProximity(descA.slug, descB.slug);
   }
 
   // Unknown / compound genre matched via token-matching
@@ -897,6 +991,12 @@ function getGenreProximity(gA, gB) {
 function getGenreHopDistance(gA, gB) {
   if (!gA || !gB) return 99;
   if (gA === gB) return 0;
+  const indexA = GENRE_INDEX.get(gA);
+  const indexB = GENRE_INDEX.get(gB);
+  if (indexA !== undefined && indexB !== undefined) {
+    const hop = hopMatrix[indexA * GENRE_COUNT + indexB];
+    return hop === 255 ? 99 : hop;
+  }
   const h = PATH_AFFINITY.get(gA)?.hops?.get(gB);
   return typeof h === 'number' ? h : 99;
 }
@@ -914,7 +1014,7 @@ function getDirectNeighbors(genreId, limit = 8) {
  * Compute a track's 3D position [x, y, z] from its 4 genres (40/30/20/10 weights),
  * refined by per-track acoustic features (energy, tempo, moods).
  */
-const SLOT_WEIGHTS = [0.40, 0.30, 0.20, 0.10];
+const SLOT_WEIGHTS = Object.freeze([...(MATRIX_DATA.slotWeights || [0.55, 0.20, 0.15, 0.10])]);
 
 function computeTrack3DCoords(genres4 = [], acoustics = null) {
   let x = 0.5, y = 0.5, z = 0.5, wSum = 0;
@@ -1232,6 +1332,14 @@ function getCloseNeighbors(genreId, minAffinity = 0.85) {
 module.exports = {
   GENRE_NODES,
   GENRE_ATLAS_PATH,
+  GENRE_MATRIX_DATA_PATH,
+  hopMatrix,
+  compatMatrix,
+  byScene,
+  byMacro,
+  byGenre,
+  byEcosystem,
+  bySeasonalLock,
   DIFF_MACRO_PENALTY,
   MACRO_VETO_THRESHOLD,
   MACRO_COMPATIBILITY_MATRIX,
@@ -1241,6 +1349,8 @@ module.exports = {
   getGenreMacro,
   getMacroCompatibility,
   isMacroVetoed,
+  isSonicPairVetoed,
+  getSonicPairOverride,
   normalizeRawTagToGenre,
   resolveGenreDescriptor,
   getGenreProximity,

@@ -1,0 +1,4197 @@
+{
+  "schemaVersion": 1,
+  "slotWeights": [
+    0.55,
+    0.2,
+    0.15,
+    0.1
+  ],
+  "macroVetoThreshold": 0.2,
+  "diffMacroPenalty": 0.28,
+  "macroCompatibilityMatrix": {
+    "blues": {
+      "blues": 1,
+      "rock": 0.8,
+      "funk-soul": 0.82,
+      "jazz": 0.8,
+      "italian": 0.72,
+      "indie": 0.65,
+      "pop": 0.1,
+      "electronic": 0.07,
+      "hiphop": 0.08,
+      "metal": 0.09,
+      "latin": 0.1,
+      "classical": 0.1,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "classical": {
+      "classical": 1,
+      "jazz": 0.65,
+      "blues": 0.1,
+      "indie": 0.1,
+      "rock": 0.1,
+      "pop": 0.08,
+      "electronic": 0.08,
+      "funk-soul": 0.08,
+      "hiphop": 0.06,
+      "metal": 0.07,
+      "latin": 0.08,
+      "italian": 0.1,
+      "comedy": 0.05,
+      "specialty": 0.05
+    },
+    "comedy": {
+      "comedy": 1,
+      "blues": 0.06,
+      "classical": 0.05,
+      "electronic": 0.06,
+      "funk-soul": 0.06,
+      "hiphop": 0.06,
+      "indie": 0.06,
+      "italian": 0.08,
+      "jazz": 0.05,
+      "latin": 0.06,
+      "metal": 0.06,
+      "pop": 0.08,
+      "rock": 0.06,
+      "specialty": 0.05
+    },
+    "electronic": {
+      "electronic": 1,
+      "pop": 0.82,
+      "indie": 0.76,
+      "funk-soul": 0.72,
+      "hiphop": 0.68,
+      "latin": 0.65,
+      "rock": 0.1,
+      "metal": 0.08,
+      "blues": 0.07,
+      "classical": 0.08,
+      "jazz": 0.1,
+      "italian": 0.65,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "funk-soul": {
+      "funk-soul": 1,
+      "blues": 0.82,
+      "jazz": 0.82,
+      "pop": 0.78,
+      "hiphop": 0.75,
+      "electronic": 0.72,
+      "latin": 0.7,
+      "rock": 0.68,
+      "indie": 0.68,
+      "italian": 0.72,
+      "metal": 0.07,
+      "classical": 0.08,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "hiphop": {
+      "hiphop": 1,
+      "funk-soul": 0.75,
+      "pop": 0.7,
+      "electronic": 0.68,
+      "latin": 0.7,
+      "italian": 0.09,
+      "rock": 0.09,
+      "indie": 0.1,
+      "metal": 0.09,
+      "blues": 0.08,
+      "jazz": 0.65,
+      "classical": 0.06,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "indie": {
+      "indie": 1,
+      "rock": 0.85,
+      "pop": 0.84,
+      "electronic": 0.76,
+      "italian": 0.74,
+      "funk-soul": 0.68,
+      "blues": 0.65,
+      "metal": 0.1,
+      "hiphop": 0.1,
+      "latin": 0.1,
+      "jazz": 0.65,
+      "classical": 0.1,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "italian": {
+      "italian": 1,
+      "pop": 0.78,
+      "indie": 0.74,
+      "blues": 0.72,
+      "funk-soul": 0.72,
+      "rock": 0.7,
+      "electronic": 0.65,
+      "latin": 0.65,
+      "jazz": 0.65,
+      "hiphop": 0.09,
+      "metal": 0.07,
+      "classical": 0.1,
+      "comedy": 0.08,
+      "specialty": 0.05
+    },
+    "jazz": {
+      "jazz": 1,
+      "funk-soul": 0.82,
+      "blues": 0.8,
+      "latin": 0.72,
+      "classical": 0.65,
+      "hiphop": 0.65,
+      "indie": 0.65,
+      "italian": 0.65,
+      "rock": 0.1,
+      "pop": 0.1,
+      "electronic": 0.1,
+      "metal": 0.06,
+      "comedy": 0.05,
+      "specialty": 0.05
+    },
+    "latin": {
+      "latin": 1,
+      "pop": 0.78,
+      "funk-soul": 0.7,
+      "jazz": 0.72,
+      "hiphop": 0.7,
+      "electronic": 0.65,
+      "italian": 0.65,
+      "rock": 0.09,
+      "indie": 0.1,
+      "metal": 0.05,
+      "blues": 0.1,
+      "classical": 0.08,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "metal": {
+      "metal": 1,
+      "rock": 0.8,
+      "pop": 0.07,
+      "electronic": 0.08,
+      "hiphop": 0.09,
+      "funk-soul": 0.07,
+      "jazz": 0.06,
+      "blues": 0.09,
+      "latin": 0.05,
+      "italian": 0.07,
+      "indie": 0.1,
+      "classical": 0.07,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "pop": {
+      "pop": 1,
+      "indie": 0.84,
+      "electronic": 0.82,
+      "funk-soul": 0.78,
+      "latin": 0.78,
+      "italian": 0.78,
+      "hiphop": 0.7,
+      "rock": 0.68,
+      "metal": 0.07,
+      "blues": 0.1,
+      "jazz": 0.1,
+      "classical": 0.08,
+      "comedy": 0.08,
+      "specialty": 0.05
+    },
+    "rock": {
+      "rock": 1,
+      "indie": 0.85,
+      "metal": 0.8,
+      "blues": 0.8,
+      "italian": 0.7,
+      "funk-soul": 0.68,
+      "pop": 0.68,
+      "electronic": 0.1,
+      "hiphop": 0.09,
+      "latin": 0.09,
+      "jazz": 0.1,
+      "classical": 0.1,
+      "comedy": 0.06,
+      "specialty": 0.05
+    },
+    "specialty": {
+      "specialty": 1,
+      "blues": 0.05,
+      "classical": 0.05,
+      "comedy": 0.05,
+      "electronic": 0.05,
+      "funk-soul": 0.05,
+      "hiphop": 0.05,
+      "indie": 0.05,
+      "italian": 0.05,
+      "jazz": 0.05,
+      "latin": 0.05,
+      "metal": 0.05,
+      "pop": 0.05,
+      "rock": 0.05
+    }
+  },
+  "sonicPairOverrides": {
+    "deconstructed-club|alt-pop": 0.1,
+    "deconstructed-club|indie-pop": 0.12,
+    "deconstructed-club|indie-rock": 0.06,
+    "deconstructed-club|mainstream-pop": 0.12
+  },
+  "ecosystemGenres": {
+    "soundtrack": [
+      "cinematic-score",
+      "classical",
+      "modern-classical"
+    ],
+    "anime-ost": [
+      "anime-ost"
+    ],
+    "videogame-ost": [
+      "video-game-ost"
+    ],
+    "eurovision": [],
+    "sanremo": [],
+    "arcane": [
+      "cinematic-score",
+      "industrial-rock",
+      "alt-pop"
+    ]
+  },
+  "seasonalGenres": {
+    "christmas": [
+      "holiday"
+    ],
+    "halloween": [
+      "holiday"
+    ]
+  },
+  "nodes": {
+    "classic-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "classic-rock",
+        "classic_rock",
+        "classic rock",
+        "70s rock",
+        "60s rock",
+        "arena rock"
+      ],
+      "coords": [
+        0.18,
+        0.65,
+        0.48
+      ],
+      "neighbors": {
+        "hard-rock": 0.88,
+        "blues-rock": 0.85,
+        "psychedelic-rock": 0.8,
+        "pop-rock": 0.78,
+        "soft-rock": 0.75,
+        "glam-rock": 0.8
+      }
+    },
+    "hard-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "hard-rock",
+        "hard_rock",
+        "hard rock"
+      ],
+      "coords": [
+        0.22,
+        0.83,
+        0.55
+      ],
+      "neighbors": {
+        "classic-rock": 0.88,
+        "heavy-metal": 0.82,
+        "glam-rock": 0.8,
+        "grunge": 0.75,
+        "alt-rock": 0.76,
+        "stoner-rock": 0.82,
+        "punk-rock": 0.7
+      }
+    },
+    "blues-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "blues-rock",
+        "blues_rock",
+        "blues rock"
+      ],
+      "coords": [
+        0.13,
+        0.6,
+        0.57
+      ],
+      "neighbors": {
+        "classic-rock": 0.85,
+        "blues": 0.88,
+        "soul": 0.72,
+        "southern-rock": 0.85,
+        "funk-rock": 0.75,
+        "italian-funk": 0.65,
+        "neapolitan-blues": 0.74
+      }
+    },
+    "southern-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "southern-rock",
+        "southern_rock",
+        "southern rock"
+      ],
+      "coords": [
+        0.13,
+        0.65,
+        0.53
+      ],
+      "neighbors": {
+        "classic-rock": 0.84,
+        "blues-rock": 0.85,
+        "country-rock": 0.84,
+        "hard-rock": 0.74
+      }
+    },
+    "glam-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "glam-rock",
+        "glam_rock",
+        "glam rock",
+        "glam"
+      ],
+      "coords": [
+        0.33,
+        0.75,
+        0.6
+      ],
+      "neighbors": {
+        "classic-rock": 0.8,
+        "hard-rock": 0.8,
+        "art-rock": 0.82,
+        "italian-glam-rock": 0.9,
+        "pop-rock": 0.75,
+        "post-punk": 0.68
+      }
+    },
+    "art-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "art-rock",
+        "art_rock",
+        "art rock"
+      ],
+      "coords": [
+        0.35,
+        0.57,
+        0.38
+      ],
+      "neighbors": {
+        "prog-rock": 0.86,
+        "psychedelic-rock": 0.82,
+        "glam-rock": 0.82,
+        "alt-rock": 0.78,
+        "post-punk": 0.76,
+        "experimental-rock": 0.84
+      }
+    },
+    "prog-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "prog-rock",
+        "prog_rock",
+        "prog rock",
+        "progressive rock",
+        "prog"
+      ],
+      "coords": [
+        0.28,
+        0.63,
+        0.33
+      ],
+      "neighbors": {
+        "art-rock": 0.86,
+        "psychedelic-rock": 0.8,
+        "classic-rock": 0.75,
+        "prog-metal": 0.82,
+        "jazz-fusion": 0.76
+      }
+    },
+    "psychedelic-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "psychedelic-rock",
+        "psychedelic_rock",
+        "psychedelic rock",
+        "psych rock"
+      ],
+      "coords": [
+        0.33,
+        0.57,
+        0.45
+      ],
+      "neighbors": {
+        "psychedelic-pop": 0.9,
+        "classic-rock": 0.8,
+        "art-rock": 0.82,
+        "stoner-rock": 0.8,
+        "indie-rock": 0.78,
+        "shoegaze": 0.76,
+        "garage-rock": 0.75
+      }
+    },
+    "stoner-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "stoner-rock",
+        "stoner_rock",
+        "stoner rock",
+        "desert rock"
+      ],
+      "coords": [
+        0.25,
+        0.8,
+        0.6
+      ],
+      "neighbors": {
+        "psychedelic-rock": 0.8,
+        "hard-rock": 0.82,
+        "doom-metal": 0.84,
+        "grunge": 0.78,
+        "alt-metal": 0.75
+      }
+    },
+    "garage-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "garage-rock",
+        "garage_rock",
+        "garage rock",
+        "garage"
+      ],
+      "coords": [
+        0.22,
+        0.8,
+        0.57
+      ],
+      "neighbors": {
+        "indie-rock": 0.86,
+        "punk-rock": 0.82,
+        "post-punk-revival": 0.88,
+        "psychedelic-rock": 0.75,
+        "alt-rock": 0.8
+      }
+    },
+    "alt-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "alt-rock",
+        "alt_rock",
+        "alt rock",
+        "rock",
+        "alternative rock",
+        "alternative",
+        "j-rock"
+      ],
+      "coords": [
+        0.33,
+        0.7,
+        0.53
+      ],
+      "neighbors": {
+        "indie-rock": 0.88,
+        "grunge": 0.84,
+        "post-grunge": 0.84,
+        "britpop": 0.82,
+        "pop-rock": 0.78,
+        "rap-rock": 0.76,
+        "alt-metal": 0.76,
+        "post-punk": 0.76
+      }
+    },
+    "grunge": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "grunge"
+      ],
+      "coords": [
+        0.22,
+        0.83,
+        0.53
+      ],
+      "neighbors": {
+        "alt-rock": 0.84,
+        "post-grunge": 0.88,
+        "alt-metal": 0.82,
+        "punk-rock": 0.76,
+        "hard-rock": 0.75,
+        "stoner-rock": 0.78
+      }
+    },
+    "post-grunge": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "post-grunge",
+        "post_grunge",
+        "post grunge"
+      ],
+      "coords": [
+        0.28,
+        0.78,
+        0.53
+      ],
+      "neighbors": {
+        "grunge": 0.88,
+        "alt-rock": 0.84,
+        "alt-metal": 0.8,
+        "hard-rock": 0.78,
+        "pop-rock": 0.72
+      }
+    },
+    "britpop": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "britpop"
+      ],
+      "coords": [
+        0.28,
+        0.63,
+        0.45
+      ],
+      "neighbors": {
+        "indie-rock": 0.86,
+        "alt-rock": 0.82,
+        "pop-rock": 0.82,
+        "indie-pop": 0.78,
+        "post-punk": 0.7
+      }
+    },
+    "pop-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "pop-rock",
+        "pop_rock",
+        "pop rock"
+      ],
+      "coords": [
+        0.38,
+        0.6,
+        0.53
+      ],
+      "neighbors": {
+        "soft-rock": 0.84,
+        "alt-rock": 0.78,
+        "britpop": 0.82,
+        "mainstream-pop": 0.8,
+        "power-pop": 0.88,
+        "indie-pop": 0.78,
+        "classic-rock": 0.78
+      }
+    },
+    "soft-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "soft-rock",
+        "soft_rock",
+        "soft rock"
+      ],
+      "coords": [
+        0.25,
+        0.38,
+        0.38
+      ],
+      "neighbors": {
+        "pop-rock": 0.84,
+        "classic-rock": 0.75,
+        "yacht-rock": 0.88,
+        "adult-contemporary": 0.84,
+        "singer-songwriter": 0.8
+      }
+    },
+    "yacht-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "yacht-rock",
+        "yacht_rock",
+        "yacht rock"
+      ],
+      "coords": [
+        0.33,
+        0.4,
+        0.6
+      ],
+      "neighbors": {
+        "soft-rock": 0.88,
+        "smooth-jazz": 0.8,
+        "disco-funk": 0.76,
+        "city-pop": 0.84,
+        "soul": 0.75,
+        "rnb-classic": 0.74
+      }
+    },
+    "power-pop": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "power-pop",
+        "power_pop",
+        "power pop"
+      ],
+      "coords": [
+        0.38,
+        0.7,
+        0.57
+      ],
+      "neighbors": {
+        "pop-rock": 0.88,
+        "pop-punk": 0.82,
+        "new-wave": 0.8,
+        "indie-pop": 0.8,
+        "garage-rock": 0.74
+      }
+    },
+    "funk-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "funk-rock",
+        "funk_rock",
+        "funk rock"
+      ],
+      "coords": [
+        0.35,
+        0.75,
+        0.83
+      ],
+      "neighbors": {
+        "funk": 0.88,
+        "rap-rock": 0.84,
+        "alt-rock": 0.8,
+        "blues-rock": 0.75,
+        "nu-metal": 0.74,
+        "disco-funk": 0.76
+      }
+    },
+    "rap-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "rap-rock",
+        "rap_rock",
+        "rap rock",
+        "rapcore"
+      ],
+      "coords": [
+        0.43,
+        0.85,
+        0.8
+      ],
+      "neighbors": {
+        "nu-metal": 0.9,
+        "funk-rock": 0.84,
+        "alt-rock": 0.76,
+        "hip-hop-classic": 0.76,
+        "punk-rock": 0.72,
+        "italian-hiphop": 0.68
+      }
+    },
+    "experimental-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "experimental-rock",
+        "experimental_rock",
+        "experimental rock"
+      ],
+      "coords": [
+        0.45,
+        0.65,
+        0.45
+      ],
+      "neighbors": {
+        "art-rock": 0.84,
+        "post-punk": 0.82,
+        "noise-rock": 0.85,
+        "shoegaze": 0.78,
+        "industrial-rock": 0.76,
+        "math-rock": 0.82
+      }
+    },
+    "math-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "math-rock",
+        "math_rock",
+        "math rock"
+      ],
+      "coords": [
+        0.28,
+        0.68,
+        0.65
+      ],
+      "neighbors": {
+        "indie-rock": 0.8,
+        "post-rock": 0.8,
+        "emo": 0.78,
+        "experimental-rock": 0.82,
+        "prog-rock": 0.75
+      }
+    },
+    "post-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "post-rock",
+        "post_rock",
+        "post rock"
+      ],
+      "coords": [
+        0.3,
+        0.38,
+        0.22
+      ],
+      "neighbors": {
+        "shoegaze": 0.82,
+        "ambient": 0.78,
+        "art-rock": 0.76,
+        "math-rock": 0.8,
+        "dream-pop": 0.78
+      }
+    },
+    "noise-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "noise-rock",
+        "noise_rock",
+        "noise rock"
+      ],
+      "coords": [
+        0.35,
+        0.9,
+        0.53
+      ],
+      "neighbors": {
+        "post-punk": 0.82,
+        "punk-rock": 0.8,
+        "shoegaze": 0.78,
+        "experimental-rock": 0.85,
+        "industrial-rock": 0.8
+      }
+    },
+    "industrial-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "industrial-rock",
+        "industrial_rock",
+        "industrial rock",
+        "industrial"
+      ],
+      "coords": [
+        0.68,
+        0.9,
+        0.7
+      ],
+      "neighbors": {
+        "industrial-metal": 0.9,
+        "alt-metal": 0.8,
+        "nu-metal": 0.78,
+        "darkwave": 0.8,
+        "ebm": 0.84,
+        "post-punk": 0.74
+      }
+    },
+    "punk-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "punk-rock",
+        "punk_rock",
+        "punk rock",
+        "punk"
+      ],
+      "coords": [
+        0.28,
+        0.93,
+        0.68
+      ],
+      "neighbors": {
+        "pop-punk": 0.88,
+        "post-punk": 0.84,
+        "hardcore-punk": 0.88,
+        "garage-rock": 0.82,
+        "ska-punk": 0.84,
+        "grunge": 0.76
+      }
+    },
+    "pop-punk": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "pop-punk",
+        "pop_punk",
+        "pop punk"
+      ],
+      "coords": [
+        0.35,
+        0.85,
+        0.65
+      ],
+      "neighbors": {
+        "punk-rock": 0.88,
+        "emo": 0.88,
+        "power-pop": 0.82,
+        "alt-rock": 0.78,
+        "ska-punk": 0.8
+      }
+    },
+    "emo": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "emo",
+        "midwest emo"
+      ],
+      "coords": [
+        0.33,
+        0.78,
+        0.53
+      ],
+      "neighbors": {
+        "pop-punk": 0.88,
+        "post-hardcore": 0.86,
+        "indie-rock": 0.78,
+        "alt-rock": 0.78,
+        "emo-rap": 0.78
+      }
+    },
+    "post-hardcore": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "post-hardcore",
+        "post_hardcore",
+        "post hardcore"
+      ],
+      "coords": [
+        0.33,
+        0.91,
+        0.6
+      ],
+      "neighbors": {
+        "emo": 0.86,
+        "metalcore": 0.86,
+        "hardcore-punk": 0.85,
+        "alt-metal": 0.8
+      }
+    },
+    "hardcore-punk": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "hardcore-punk",
+        "hardcore_punk",
+        "hardcore punk",
+        "hardcore"
+      ],
+      "coords": [
+        0.28,
+        0.98,
+        0.7
+      ],
+      "neighbors": {
+        "punk-rock": 0.88,
+        "post-hardcore": 0.85,
+        "thrash-metal": 0.84,
+        "metalcore": 0.82
+      }
+    },
+    "ska-punk": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "ska-punk",
+        "ska_punk",
+        "ska punk",
+        "ska"
+      ],
+      "coords": [
+        0.3,
+        0.83,
+        0.83
+      ],
+      "neighbors": {
+        "punk-rock": 0.84,
+        "pop-punk": 0.8,
+        "reggae": 0.82,
+        "funk-rock": 0.74
+      }
+    },
+    "post-punk": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "post-punk",
+        "post_punk",
+        "post punk"
+      ],
+      "coords": [
+        0.43,
+        0.7,
+        0.63
+      ],
+      "neighbors": {
+        "new-wave": 0.88,
+        "gothic-rock": 0.88,
+        "darkwave": 0.84,
+        "post-punk-revival": 0.9,
+        "shoegaze": 0.8,
+        "punk-rock": 0.84,
+        "indie-rock": 0.8
+      }
+    },
+    "post-punk-revival": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "post-punk-revival",
+        "post_punk_revival",
+        "post punk revival",
+        "post-punk revival"
+      ],
+      "coords": [
+        0.38,
+        0.75,
+        0.65
+      ],
+      "neighbors": {
+        "post-punk": 0.9,
+        "indie-rock": 0.9,
+        "garage-rock": 0.88,
+        "dance-punk": 0.86,
+        "alt-rock": 0.82
+      }
+    },
+    "dance-punk": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "dance-punk",
+        "dance_punk",
+        "dance punk"
+      ],
+      "coords": [
+        0.63,
+        0.83,
+        0.85
+      ],
+      "neighbors": {
+        "post-punk-revival": 0.86,
+        "indietronica": 0.84,
+        "electroclash": 0.84,
+        "nu-disco": 0.78,
+        "funk-rock": 0.75
+      }
+    },
+    "gothic-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "gothic-rock",
+        "gothic_rock",
+        "gothic rock",
+        "goth rock",
+        "goth"
+      ],
+      "coords": [
+        0.45,
+        0.65,
+        0.53
+      ],
+      "neighbors": {
+        "post-punk": 0.88,
+        "darkwave": 0.9,
+        "shoegaze": 0.78,
+        "industrial-rock": 0.75,
+        "gothic-metal": 0.78
+      }
+    },
+    "new-wave": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "new-wave",
+        "new_wave",
+        "new wave",
+        "80s"
+      ],
+      "coords": [
+        0.65,
+        0.63,
+        0.65
+      ],
+      "neighbors": {
+        "synth-pop": 0.92,
+        "post-punk": 0.88,
+        "darkwave": 0.82,
+        "pop-rock": 0.78,
+        "power-pop": 0.8,
+        "italo-disco": 0.8
+      }
+    },
+    "heavy-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "heavy-metal",
+        "heavy_metal",
+        "heavy metal",
+        "metal"
+      ],
+      "coords": [
+        0.28,
+        0.93,
+        0.63
+      ],
+      "neighbors": {
+        "hard-rock": 0.82,
+        "thrash-metal": 0.88,
+        "power-metal": 0.86,
+        "alt-metal": 0.84,
+        "doom-metal": 0.8,
+        "prog-metal": 0.8
+      }
+    },
+    "alt-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "alt-metal",
+        "alt_metal",
+        "alt metal",
+        "alternative metal"
+      ],
+      "coords": [
+        0.35,
+        0.91,
+        0.68
+      ],
+      "neighbors": {
+        "nu-metal": 0.92,
+        "heavy-metal": 0.84,
+        "grunge": 0.82,
+        "post-grunge": 0.8,
+        "industrial-metal": 0.84,
+        "metalcore": 0.8,
+        "alt-rock": 0.76
+      }
+    },
+    "nu-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "nu-metal",
+        "nu_metal",
+        "nu metal"
+      ],
+      "coords": [
+        0.43,
+        0.93,
+        0.78
+      ],
+      "neighbors": {
+        "alt-metal": 0.92,
+        "rap-rock": 0.9,
+        "industrial-metal": 0.82,
+        "metalcore": 0.8,
+        "funk-rock": 0.74,
+        "post-grunge": 0.76
+      }
+    },
+    "industrial-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "industrial-metal",
+        "industrial_metal",
+        "industrial metal"
+      ],
+      "coords": [
+        0.68,
+        0.95,
+        0.75
+      ],
+      "neighbors": {
+        "industrial-rock": 0.9,
+        "alt-metal": 0.84,
+        "nu-metal": 0.82,
+        "ebm": 0.8,
+        "metalcore": 0.76
+      }
+    },
+    "metalcore": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "metalcore"
+      ],
+      "coords": [
+        0.38,
+        0.96,
+        0.7
+      ],
+      "neighbors": {
+        "post-hardcore": 0.86,
+        "alt-metal": 0.8,
+        "nu-metal": 0.8,
+        "melodic-death": 0.84,
+        "thrash-metal": 0.8,
+        "hardcore-punk": 0.82
+      }
+    },
+    "thrash-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "thrash-metal",
+        "thrash_metal",
+        "thrash metal",
+        "thrash"
+      ],
+      "coords": [
+        0.28,
+        0.98,
+        0.73
+      ],
+      "neighbors": {
+        "heavy-metal": 0.88,
+        "death-metal": 0.84,
+        "hardcore-punk": 0.84,
+        "metalcore": 0.8,
+        "groove-metal": 0.88
+      }
+    },
+    "groove-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "groove-metal",
+        "groove_metal",
+        "groove metal"
+      ],
+      "coords": [
+        0.3,
+        0.95,
+        0.78
+      ],
+      "neighbors": {
+        "thrash-metal": 0.88,
+        "nu-metal": 0.84,
+        "alt-metal": 0.84,
+        "heavy-metal": 0.82,
+        "stoner-rock": 0.74
+      }
+    },
+    "prog-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "prog-metal",
+        "prog_metal",
+        "prog metal",
+        "progressive metal"
+      ],
+      "coords": [
+        0.35,
+        0.88,
+        0.57
+      ],
+      "neighbors": {
+        "prog-rock": 0.82,
+        "heavy-metal": 0.8,
+        "alt-metal": 0.8,
+        "power-metal": 0.78,
+        "melodic-death": 0.76
+      }
+    },
+    "power-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "power-metal",
+        "power_metal",
+        "power metal"
+      ],
+      "coords": [
+        0.35,
+        0.9,
+        0.55
+      ],
+      "neighbors": {
+        "heavy-metal": 0.86,
+        "symphonic-metal": 0.88,
+        "prog-metal": 0.78,
+        "hard-rock": 0.74
+      }
+    },
+    "symphonic-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "symphonic-metal",
+        "symphonic_metal",
+        "symphonic metal"
+      ],
+      "coords": [
+        0.38,
+        0.85,
+        0.4
+      ],
+      "neighbors": {
+        "power-metal": 0.88,
+        "gothic-metal": 0.88,
+        "heavy-metal": 0.78,
+        "cinematic-score": 0.7
+      }
+    },
+    "gothic-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "gothic-metal",
+        "gothic_metal",
+        "gothic metal"
+      ],
+      "coords": [
+        0.4,
+        0.86,
+        0.48
+      ],
+      "neighbors": {
+        "symphonic-metal": 0.88,
+        "gothic-rock": 0.78,
+        "doom-metal": 0.82,
+        "alt-metal": 0.78
+      }
+    },
+    "doom-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "doom-metal",
+        "doom_metal",
+        "doom metal"
+      ],
+      "coords": [
+        0.25,
+        0.85,
+        0.53
+      ],
+      "neighbors": {
+        "stoner-rock": 0.84,
+        "heavy-metal": 0.8,
+        "gothic-metal": 0.82,
+        "sludge-metal": 0.88
+      }
+    },
+    "sludge-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "sludge-metal",
+        "sludge_metal",
+        "sludge metal"
+      ],
+      "coords": [
+        0.28,
+        0.94,
+        0.63
+      ],
+      "neighbors": {
+        "doom-metal": 0.88,
+        "stoner-rock": 0.8,
+        "groove-metal": 0.8,
+        "hardcore-punk": 0.78
+      }
+    },
+    "melodic-death": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "melodic-death",
+        "melodic_death",
+        "melodic death",
+        "melodic death metal"
+      ],
+      "coords": [
+        0.33,
+        0.97,
+        0.65
+      ],
+      "neighbors": {
+        "death-metal": 0.88,
+        "metalcore": 0.84,
+        "thrash-metal": 0.82,
+        "prog-metal": 0.76
+      }
+    },
+    "death-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "death-metal",
+        "death_metal",
+        "death metal",
+        "deathcore"
+      ],
+      "coords": [
+        0.3,
+        0.99,
+        0.7
+      ],
+      "neighbors": {
+        "melodic-death": 0.88,
+        "thrash-metal": 0.84,
+        "black-metal": 0.82
+      }
+    },
+    "black-metal": {
+      "macro": "metal",
+      "family": "metal",
+      "aliases": [
+        "black-metal",
+        "black_metal",
+        "black metal"
+      ],
+      "coords": [
+        0.33,
+        0.98,
+        0.55
+      ],
+      "neighbors": {
+        "death-metal": 0.82,
+        "doom-metal": 0.76,
+        "gothic-metal": 0.74,
+        "shoegaze": 0.66
+      }
+    },
+    "indie-rock": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "indie-rock",
+        "indie_rock",
+        "indie rock"
+      ],
+      "coords": [
+        0.33,
+        0.63,
+        0.53
+      ],
+      "neighbors": {
+        "alt-rock": 0.88,
+        "indie-pop": 0.88,
+        "garage-rock": 0.86,
+        "post-punk-revival": 0.9,
+        "psychedelic-rock": 0.78,
+        "britpop": 0.86,
+        "shoegaze": 0.8
+      }
+    },
+    "indie-pop": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "indie-pop",
+        "indie_pop",
+        "indie pop",
+        "indie"
+      ],
+      "coords": [
+        0.53,
+        0.53,
+        0.57
+      ],
+      "neighbors": {
+        "indie-rock": 0.88,
+        "bedroom-pop": 0.9,
+        "dream-pop": 0.86,
+        "psychedelic-pop": 0.86,
+        "indietronica": 0.86,
+        "synth-pop": 0.84,
+        "alt-pop": 0.86,
+        "italian-indie": 0.82
+      }
+    },
+    "bedroom-pop": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "bedroom-pop",
+        "bedroom_pop",
+        "bedroom pop"
+      ],
+      "coords": [
+        0.5,
+        0.35,
+        0.55
+      ],
+      "neighbors": {
+        "indie-pop": 0.9,
+        "dream-pop": 0.88,
+        "lo-fi-hiphop": 0.82,
+        "alt-rnb": 0.82,
+        "psychedelic-pop": 0.82,
+        "indie-folk": 0.76
+      }
+    },
+    "dream-pop": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "dream-pop",
+        "dream_pop",
+        "dream pop",
+        "dreampop"
+      ],
+      "coords": [
+        0.57,
+        0.33,
+        0.38
+      ],
+      "neighbors": {
+        "shoegaze": 0.9,
+        "psychedelic-pop": 0.88,
+        "bedroom-pop": 0.88,
+        "indie-pop": 0.86,
+        "synth-pop": 0.82,
+        "chillwave": 0.86,
+        "ambient-pop": 0.88
+      }
+    },
+    "shoegaze": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "shoegaze"
+      ],
+      "coords": [
+        0.48,
+        0.57,
+        0.38
+      ],
+      "neighbors": {
+        "dream-pop": 0.9,
+        "indie-rock": 0.8,
+        "post-punk": 0.8,
+        "psychedelic-rock": 0.76,
+        "post-rock": 0.82,
+        "noise-rock": 0.78
+      }
+    },
+    "psychedelic-pop": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "psychedelic-pop",
+        "psychedelic_pop",
+        "psychedelic pop",
+        "psychedelic",
+        "neo-psychedelia",
+        "neo psychedelia"
+      ],
+      "coords": [
+        0.65,
+        0.5,
+        0.63
+      ],
+      "neighbors": {
+        "psychedelic-rock": 0.9,
+        "dream-pop": 0.88,
+        "indie-pop": 0.86,
+        "synth-pop": 0.86,
+        "chillwave": 0.86,
+        "nu-disco": 0.82,
+        "indietronica": 0.86,
+        "alt-rnb": 0.78
+      }
+    },
+    "chillwave": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "chillwave"
+      ],
+      "coords": [
+        0.75,
+        0.38,
+        0.63
+      ],
+      "neighbors": {
+        "dream-pop": 0.86,
+        "psychedelic-pop": 0.86,
+        "synthwave": 0.86,
+        "indietronica": 0.86,
+        "downtempo": 0.82,
+        "bedroom-pop": 0.82
+      }
+    },
+    "indietronica": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "indietronica",
+        "electronic",
+        "electronica",
+        "electro"
+      ],
+      "coords": [
+        0.78,
+        0.6,
+        0.7
+      ],
+      "neighbors": {
+        "indie-pop": 0.86,
+        "psychedelic-pop": 0.86,
+        "synth-pop": 0.88,
+        "electropop": 0.86,
+        "dance-punk": 0.84,
+        "chillwave": 0.86,
+        "french-house": 0.8
+      }
+    },
+    "ambient-pop": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "ambient-pop",
+        "ambient_pop",
+        "ambient pop"
+      ],
+      "coords": [
+        0.65,
+        0.25,
+        0.38
+      ],
+      "neighbors": {
+        "dream-pop": 0.88,
+        "alt-pop": 0.84,
+        "trip-hop": 0.82,
+        "downtempo": 0.84,
+        "alt-rnb": 0.82,
+        "ambient": 0.78
+      }
+    },
+    "indie-folk": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "indie-folk",
+        "indie_folk",
+        "indie folk",
+        "folk rock"
+      ],
+      "coords": [
+        0.1,
+        0.28,
+        0.33
+      ],
+      "neighbors": {
+        "folk": 0.9,
+        "singer-songwriter": 0.9,
+        "acoustic-ballad": 0.85,
+        "chamber-pop": 0.82,
+        "bedroom-pop": 0.76,
+        "cantautorato": 0.82
+      }
+    },
+    "chamber-pop": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "chamber-pop",
+        "chamber_pop",
+        "chamber pop"
+      ],
+      "coords": [
+        0.25,
+        0.38,
+        0.3
+      ],
+      "neighbors": {
+        "indie-pop": 0.82,
+        "indie-folk": 0.82,
+        "baroque-pop": 0.9,
+        "art-pop": 0.84,
+        "dream-pop": 0.78
+      }
+    },
+    "baroque-pop": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "baroque-pop",
+        "baroque_pop",
+        "baroque pop"
+      ],
+      "coords": [
+        0.22,
+        0.4,
+        0.3
+      ],
+      "neighbors": {
+        "chamber-pop": 0.9,
+        "art-pop": 0.84,
+        "psychedelic-pop": 0.78,
+        "cantautorato": 0.76
+      }
+    },
+    "folk": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "folk",
+        "americana"
+      ],
+      "coords": [
+        0.05,
+        0.28,
+        0.35
+      ],
+      "neighbors": {
+        "indie-folk": 0.9,
+        "singer-songwriter": 0.88,
+        "country": 0.82,
+        "acoustic-ballad": 0.84,
+        "cantautorato": 0.8
+      }
+    },
+    "singer-songwriter": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "singer-songwriter",
+        "singer_songwriter",
+        "singer songwriter",
+        "chanson",
+        "french chanson",
+        "chanson francaise",
+        "french pop"
+      ],
+      "coords": [
+        0.13,
+        0.3,
+        0.33
+      ],
+      "neighbors": {
+        "indie-folk": 0.9,
+        "folk": 0.88,
+        "acoustic-ballad": 0.88,
+        "soft-rock": 0.8,
+        "cantautorato": 0.88,
+        "alt-pop": 0.76
+      }
+    },
+    "acoustic-ballad": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "acoustic-ballad",
+        "acoustic_ballad",
+        "acoustic ballad",
+        "acoustic",
+        "ballad"
+      ],
+      "coords": [
+        0.1,
+        0.2,
+        0.28
+      ],
+      "neighbors": {
+        "singer-songwriter": 0.88,
+        "indie-folk": 0.85,
+        "adult-contemporary": 0.82,
+        "italian-pop": 0.72,
+        "rnb-classic": 0.7
+      }
+    },
+    "country": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "country"
+      ],
+      "coords": [
+        0.1,
+        0.45,
+        0.5
+      ],
+      "neighbors": {
+        "country-rock": 0.88,
+        "folk": 0.82,
+        "singer-songwriter": 0.78,
+        "southern-rock": 0.8
+      }
+    },
+    "country-rock": {
+      "macro": "rock",
+      "family": "rock",
+      "aliases": [
+        "country-rock",
+        "country_rock",
+        "country rock"
+      ],
+      "coords": [
+        0.15,
+        0.57,
+        0.53
+      ],
+      "neighbors": {
+        "country": 0.88,
+        "southern-rock": 0.84,
+        "classic-rock": 0.78,
+        "folk": 0.76
+      }
+    },
+    "mainstream-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "mainstream-pop",
+        "mainstream_pop",
+        "mainstream pop",
+        "pop"
+      ],
+      "coords": [
+        0.68,
+        0.6,
+        0.7
+      ],
+      "neighbors": {
+        "dance-pop": 0.9,
+        "electropop": 0.88,
+        "pop-rock": 0.8,
+        "alt-pop": 0.82,
+        "rnb-modern": 0.82,
+        "synth-pop": 0.82,
+        "disco-pop": 0.84
+      }
+    },
+    "dance-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "dance-pop",
+        "dance_pop",
+        "dance pop",
+        "dance"
+      ],
+      "coords": [
+        0.78,
+        0.73,
+        0.85
+      ],
+      "neighbors": {
+        "mainstream-pop": 0.9,
+        "electropop": 0.9,
+        "disco-pop": 0.88,
+        "house": 0.82,
+        "eurodance": 0.82,
+        "synth-pop": 0.84,
+        "k-pop": 0.82
+      }
+    },
+    "disco-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "disco-pop",
+        "disco_pop",
+        "disco pop"
+      ],
+      "coords": [
+        0.7,
+        0.68,
+        0.9
+      ],
+      "neighbors": {
+        "dance-pop": 0.88,
+        "nu-disco": 0.9,
+        "disco-funk": 0.9,
+        "synth-pop": 0.84,
+        "mainstream-pop": 0.84,
+        "city-pop": 0.82,
+        "rnb-classic": 0.78
+      }
+    },
+    "electropop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "electropop",
+        "electro pop",
+        "electro-pop"
+      ],
+      "coords": [
+        0.83,
+        0.68,
+        0.75
+      ],
+      "neighbors": {
+        "synth-pop": 0.92,
+        "dance-pop": 0.9,
+        "alt-pop": 0.86,
+        "indietronica": 0.86,
+        "hyperpop": 0.82,
+        "electroclash": 0.84,
+        "mainstream-pop": 0.88
+      }
+    },
+    "synth-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "synth-pop",
+        "synth_pop",
+        "synth pop",
+        "synthpop"
+      ],
+      "coords": [
+        0.8,
+        0.6,
+        0.7
+      ],
+      "neighbors": {
+        "electropop": 0.92,
+        "new-wave": 0.92,
+        "synthwave": 0.88,
+        "psychedelic-pop": 0.86,
+        "dream-pop": 0.82,
+        "indie-pop": 0.84,
+        "nu-disco": 0.84,
+        "italo-disco": 0.86,
+        "darkwave": 0.82
+      }
+    },
+    "alt-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "alt-pop",
+        "alt_pop",
+        "alt pop",
+        "alternative pop"
+      ],
+      "coords": [
+        0.68,
+        0.5,
+        0.6
+      ],
+      "neighbors": {
+        "indie-pop": 0.86,
+        "electropop": 0.86,
+        "art-pop": 0.9,
+        "ambient-pop": 0.84,
+        "alt-rnb": 0.84,
+        "mainstream-pop": 0.82,
+        "bedroom-pop": 0.82
+      }
+    },
+    "art-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "art-pop",
+        "art_pop",
+        "art pop"
+      ],
+      "coords": [
+        0.65,
+        0.53,
+        0.53
+      ],
+      "neighbors": {
+        "alt-pop": 0.9,
+        "chamber-pop": 0.84,
+        "baroque-pop": 0.84,
+        "synth-pop": 0.82,
+        "hyperpop": 0.78,
+        "trip-hop": 0.78,
+        "art-rock": 0.78
+      }
+    },
+    "adult-contemporary": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "adult-contemporary",
+        "adult_contemporary",
+        "adult contemporary"
+      ],
+      "coords": [
+        0.4,
+        0.33,
+        0.38
+      ],
+      "neighbors": {
+        "soft-rock": 0.84,
+        "acoustic-ballad": 0.82,
+        "mainstream-pop": 0.76,
+        "rnb-classic": 0.76,
+        "soul": 0.74
+      }
+    },
+    "hyperpop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "hyperpop",
+        "hyper-pop",
+        "deconstructed club",
+        "pc music",
+        "brat"
+      ],
+      "coords": [
+        0.96,
+        0.93,
+        0.89
+      ],
+      "neighbors": {
+        "electroclash": 0.92,
+        "bubblegum-bass": 0.94,
+        "electropop": 0.64,
+        "club-pop": 0.88,
+        "uk-garage": 0.8,
+        "trap-electronic": 0.8,
+        "art-pop": 0.72,
+        "deconstructed-club": 0.92
+      }
+    },
+    "bubblegum-bass": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "bubblegum-bass",
+        "bubblegum_bass",
+        "bubblegum bass"
+      ],
+      "coords": [
+        0.96,
+        0.89,
+        0.89
+      ],
+      "neighbors": {
+        "hyperpop": 0.94,
+        "electroclash": 0.88,
+        "club-pop": 0.88,
+        "j-pop": 0.72,
+        "k-pop": 0.72
+      }
+    },
+    "electroclash": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "electroclash",
+        "experimental electronic"
+      ],
+      "coords": [
+        0.94,
+        0.9,
+        0.89
+      ],
+      "neighbors": {
+        "hyperpop": 0.92,
+        "club-pop": 0.9,
+        "electro-house": 0.84,
+        "dance-punk": 0.84,
+        "darkwave": 0.82,
+        "electropop": 0.68,
+        "techno": 0.82,
+        "deconstructed-club": 0.88
+      }
+    },
+    "club-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "club-pop",
+        "club_pop",
+        "club pop",
+        "club",
+        "club music",
+        "ballroom",
+        "jersey club"
+      ],
+      "coords": [
+        0.92,
+        0.86,
+        0.93
+      ],
+      "neighbors": {
+        "hyperpop": 0.88,
+        "electroclash": 0.9,
+        "dance-pop": 0.58,
+        "house": 0.86,
+        "uk-garage": 0.86,
+        "electro-house": 0.82,
+        "deconstructed-club": 0.84
+      }
+    },
+    "k-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "k-pop",
+        "k_pop",
+        "k pop",
+        "kpop",
+        "korean pop"
+      ],
+      "coords": [
+        0.83,
+        0.75,
+        0.85
+      ],
+      "neighbors": {
+        "dance-pop": 0.82,
+        "j-pop": 0.82,
+        "electropop": 0.8,
+        "rnb-modern": 0.78,
+        "uk-garage": 0.76,
+        "bubblegum-bass": 0.76
+      }
+    },
+    "j-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "j-pop",
+        "j_pop",
+        "j pop",
+        "jpop",
+        "japanese pop"
+      ],
+      "coords": [
+        0.78,
+        0.7,
+        0.75
+      ],
+      "neighbors": {
+        "k-pop": 0.82,
+        "city-pop": 0.86,
+        "electropop": 0.8,
+        "bubblegum-bass": 0.76,
+        "anime-ost": 0.88,
+        "shibuya-kei": 0.86
+      }
+    },
+    "city-pop": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "city-pop",
+        "city_pop",
+        "city pop",
+        "citypop"
+      ],
+      "coords": [
+        0.63,
+        0.48,
+        0.83
+      ],
+      "neighbors": {
+        "j-pop": 0.86,
+        "disco-funk": 0.86,
+        "yacht-rock": 0.84,
+        "nu-disco": 0.84,
+        "synth-pop": 0.8,
+        "shibuya-kei": 0.86,
+        "smooth-jazz": 0.78
+      }
+    },
+    "shibuya-kei": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "shibuya-kei",
+        "shibuya_kei",
+        "shibuya kei"
+      ],
+      "coords": [
+        0.6,
+        0.55,
+        0.75
+      ],
+      "neighbors": {
+        "j-pop": 0.86,
+        "city-pop": 0.86,
+        "bossa-nova": 0.8,
+        "acid-jazz": 0.82,
+        "indie-pop": 0.8,
+        "french-house": 0.76
+      }
+    },
+    "anime-ost": {
+      "macro": "pop",
+      "family": "pop",
+      "aliases": [
+        "anime-ost",
+        "anime_ost",
+        "anime ost",
+        "anime"
+      ],
+      "coords": [
+        0.63,
+        0.73,
+        0.6
+      ],
+      "neighbors": {
+        "j-pop": 0.88,
+        "power-pop": 0.74,
+        "cinematic-score": 0.8,
+        "synth-pop": 0.72
+      }
+    },
+    "jazz": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "jazz"
+      ],
+      "coords": [
+        0.1,
+        0.33,
+        0.63
+      ],
+      "neighbors": {
+        "smooth-jazz": 0.88,
+        "acid-jazz": 0.86,
+        "nu-jazz": 0.86,
+        "jazz-fusion": 0.88,
+        "bossa-nova": 0.86,
+        "blues": 0.82,
+        "soul": 0.78
+      }
+    },
+    "smooth-jazz": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "smooth-jazz",
+        "smooth_jazz",
+        "smooth jazz"
+      ],
+      "coords": [
+        0.22,
+        0.22,
+        0.65
+      ],
+      "neighbors": {
+        "jazz": 0.88,
+        "acid-jazz": 0.86,
+        "quiet-storm": 0.9,
+        "yacht-rock": 0.8,
+        "bossa-nova": 0.84,
+        "city-pop": 0.78,
+        "neo-soul": 0.82
+      }
+    },
+    "acid-jazz": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "acid-jazz",
+        "acid_jazz",
+        "acid jazz"
+      ],
+      "coords": [
+        0.38,
+        0.5,
+        0.88
+      ],
+      "neighbors": {
+        "jazz": 0.86,
+        "nu-jazz": 0.92,
+        "jazz-funk": 0.92,
+        "funk": 0.86,
+        "neo-soul": 0.86,
+        "trip-hop": 0.8,
+        "italian-funk": 0.84,
+        "shibuya-kei": 0.82
+      }
+    },
+    "nu-jazz": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "nu-jazz",
+        "nu_jazz",
+        "nu jazz"
+      ],
+      "coords": [
+        0.53,
+        0.45,
+        0.83
+      ],
+      "neighbors": {
+        "acid-jazz": 0.92,
+        "jazz": 0.86,
+        "jazz-funk": 0.88,
+        "downtempo": 0.84,
+        "lo-fi-hiphop": 0.84,
+        "trip-hop": 0.82,
+        "deep-house": 0.78
+      }
+    },
+    "jazz-fusion": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "jazz-fusion",
+        "jazz_fusion",
+        "jazz fusion",
+        "fusion"
+      ],
+      "coords": [
+        0.3,
+        0.6,
+        0.78
+      ],
+      "neighbors": {
+        "jazz": 0.88,
+        "jazz-funk": 0.9,
+        "prog-rock": 0.76,
+        "funk": 0.82,
+        "city-pop": 0.76
+      }
+    },
+    "jazz-funk": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "jazz-funk",
+        "jazz_funk",
+        "jazz funk"
+      ],
+      "coords": [
+        0.35,
+        0.57,
+        0.93
+      ],
+      "neighbors": {
+        "acid-jazz": 0.92,
+        "funk": 0.94,
+        "jazz-fusion": 0.9,
+        "nu-jazz": 0.88,
+        "disco-funk": 0.88,
+        "italian-funk": 0.88,
+        "neo-soul": 0.84
+      }
+    },
+    "funk": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "funk",
+        "p-funk"
+      ],
+      "coords": [
+        0.4,
+        0.68,
+        0.98
+      ],
+      "neighbors": {
+        "disco-funk": 0.94,
+        "jazz-funk": 0.94,
+        "soul": 0.88,
+        "funk-rock": 0.88,
+        "nu-disco": 0.88,
+        "italian-funk": 0.9,
+        "rnb-classic": 0.86,
+        "boogie": 0.9
+      }
+    },
+    "disco-funk": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "disco-funk",
+        "disco_funk",
+        "disco funk",
+        "disco"
+      ],
+      "coords": [
+        0.57,
+        0.68,
+        0.98
+      ],
+      "neighbors": {
+        "funk": 0.94,
+        "nu-disco": 0.94,
+        "disco-pop": 0.9,
+        "boogie": 0.92,
+        "french-house": 0.88,
+        "city-pop": 0.86,
+        "italo-disco": 0.84,
+        "rnb-classic": 0.84
+      }
+    },
+    "boogie": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "boogie",
+        "post-disco"
+      ],
+      "coords": [
+        0.63,
+        0.65,
+        0.96
+      ],
+      "neighbors": {
+        "disco-funk": 0.92,
+        "funk": 0.9,
+        "nu-disco": 0.9,
+        "synth-funk": 0.94,
+        "rnb-classic": 0.86,
+        "city-pop": 0.86
+      }
+    },
+    "synth-funk": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "synth-funk",
+        "synth_funk",
+        "synth funk"
+      ],
+      "coords": [
+        0.75,
+        0.65,
+        0.95
+      ],
+      "neighbors": {
+        "boogie": 0.94,
+        "nu-disco": 0.9,
+        "funk": 0.88,
+        "synth-pop": 0.84,
+        "french-house": 0.86,
+        "rnb-modern": 0.8
+      }
+    },
+    "nu-disco": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "nu-disco",
+        "nu_disco",
+        "nu disco"
+      ],
+      "coords": [
+        0.78,
+        0.68,
+        0.95
+      ],
+      "neighbors": {
+        "disco-funk": 0.94,
+        "french-house": 0.94,
+        "disco-pop": 0.9,
+        "synth-funk": 0.9,
+        "house": 0.86,
+        "psychedelic-pop": 0.82,
+        "synth-pop": 0.84,
+        "italo-disco": 0.86
+      }
+    },
+    "soul": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "soul",
+        "motown"
+      ],
+      "coords": [
+        0.22,
+        0.48,
+        0.78
+      ],
+      "neighbors": {
+        "neo-soul": 0.9,
+        "rnb-classic": 0.92,
+        "funk": 0.88,
+        "blues": 0.84,
+        "quiet-storm": 0.86,
+        "gospel": 0.84,
+        "italian-funk": 0.78
+      }
+    },
+    "neo-soul": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "neo-soul",
+        "neo_soul",
+        "neo soul"
+      ],
+      "coords": [
+        0.38,
+        0.38,
+        0.8
+      ],
+      "neighbors": {
+        "soul": 0.9,
+        "alt-rnb": 0.9,
+        "rnb-classic": 0.88,
+        "acid-jazz": 0.86,
+        "quiet-storm": 0.88,
+        "jazz-rap": 0.86,
+        "lo-fi-hiphop": 0.82
+      }
+    },
+    "quiet-storm": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "quiet-storm",
+        "quiet_storm",
+        "quiet storm"
+      ],
+      "coords": [
+        0.35,
+        0.25,
+        0.7
+      ],
+      "neighbors": {
+        "smooth-jazz": 0.9,
+        "rnb-classic": 0.9,
+        "neo-soul": 0.88,
+        "soul": 0.86,
+        "alt-rnb": 0.84,
+        "dream-pop": 0.74
+      }
+    },
+    "rnb-classic": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "rnb-classic",
+        "rnb_classic",
+        "rnb classic",
+        "rhythm and blues"
+      ],
+      "coords": [
+        0.43,
+        0.48,
+        0.83
+      ],
+      "neighbors": {
+        "soul": 0.92,
+        "rnb-modern": 0.88,
+        "neo-soul": 0.88,
+        "quiet-storm": 0.9,
+        "funk": 0.86,
+        "disco-funk": 0.84,
+        "hip-hop-classic": 0.82
+      }
+    },
+    "rnb-modern": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "rnb-modern",
+        "rnb_modern",
+        "rnb modern",
+        "r&b",
+        "rnb",
+        "contemporary r&b"
+      ],
+      "coords": [
+        0.68,
+        0.48,
+        0.83
+      ],
+      "neighbors": {
+        "alt-rnb": 0.92,
+        "rnb-classic": 0.88,
+        "mainstream-pop": 0.82,
+        "hip-hop-modern": 0.84,
+        "afrobeats": 0.8,
+        "uk-garage": 0.8,
+        "synth-funk": 0.8
+      }
+    },
+    "alt-rnb": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "alt-rnb",
+        "alt_rnb",
+        "alt rnb",
+        "alternative r&b",
+        "alt r&b",
+        "pbr&b"
+      ],
+      "coords": [
+        0.65,
+        0.38,
+        0.75
+      ],
+      "neighbors": {
+        "rnb-modern": 0.92,
+        "neo-soul": 0.9,
+        "alt-pop": 0.84,
+        "bedroom-pop": 0.82,
+        "trip-hop": 0.84,
+        "psychedelic-pop": 0.78,
+        "ambient-pop": 0.82,
+        "alt-hiphop": 0.84
+      }
+    },
+    "blues": {
+      "macro": "blues",
+      "family": "blues",
+      "aliases": [
+        "blues"
+      ],
+      "coords": [
+        0.08,
+        0.45,
+        0.63
+      ],
+      "neighbors": {
+        "blues-rock": 0.88,
+        "soul": 0.84,
+        "jazz": 0.82,
+        "folk": 0.75
+      }
+    },
+    "gospel": {
+      "macro": "funk-soul",
+      "family": "funk-soul",
+      "aliases": [
+        "gospel"
+      ],
+      "coords": [
+        0.2,
+        0.57,
+        0.68
+      ],
+      "neighbors": {
+        "soul": 0.84,
+        "rnb-classic": 0.78,
+        "blues": 0.76
+      }
+    },
+    "bossa-nova": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "bossa-nova",
+        "bossa_nova",
+        "bossa nova"
+      ],
+      "coords": [
+        0.1,
+        0.25,
+        0.73
+      ],
+      "neighbors": {
+        "jazz": 0.86,
+        "smooth-jazz": 0.84,
+        "mpb": 0.9,
+        "latin-jazz": 0.88,
+        "shibuya-kei": 0.8,
+        "italian-funk": 0.72
+      }
+    },
+    "mpb": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "mpb"
+      ],
+      "coords": [
+        0.18,
+        0.38,
+        0.75
+      ],
+      "neighbors": {
+        "bossa-nova": 0.9,
+        "samba": 0.86,
+        "latin-jazz": 0.82,
+        "cantautorato": 0.76
+      }
+    },
+    "house": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "house"
+      ],
+      "coords": [
+        0.9,
+        0.73,
+        0.96
+      ],
+      "neighbors": {
+        "deep-house": 0.9,
+        "french-house": 0.92,
+        "tech-house": 0.88,
+        "nu-disco": 0.86,
+        "electro-house": 0.86,
+        "uk-garage": 0.84,
+        "dance-pop": 0.82
+      }
+    },
+    "french-house": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "french-house",
+        "french_house",
+        "french house",
+        "french touch",
+        "filter house"
+      ],
+      "coords": [
+        0.85,
+        0.7,
+        0.96
+      ],
+      "neighbors": {
+        "nu-disco": 0.94,
+        "house": 0.92,
+        "disco-funk": 0.88,
+        "synth-funk": 0.86,
+        "electro-house": 0.86,
+        "indietronica": 0.8,
+        "italo-disco": 0.84
+      }
+    },
+    "deep-house": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "deep-house",
+        "deep_house",
+        "deep house"
+      ],
+      "coords": [
+        0.88,
+        0.53,
+        0.93
+      ],
+      "neighbors": {
+        "house": 0.9,
+        "melodic-techno": 0.86,
+        "downtempo": 0.8,
+        "nu-jazz": 0.78,
+        "uk-garage": 0.82,
+        "tech-house": 0.84
+      }
+    },
+    "tech-house": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "tech-house",
+        "tech_house",
+        "tech house"
+      ],
+      "coords": [
+        0.94,
+        0.8,
+        0.98
+      ],
+      "neighbors": {
+        "house": 0.88,
+        "deep-house": 0.84,
+        "techno": 0.88,
+        "electro-house": 0.86,
+        "club-pop": 0.8
+      }
+    },
+    "electro-house": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "electro-house",
+        "electro_house",
+        "electro house"
+      ],
+      "coords": [
+        0.95,
+        0.88,
+        0.94
+      ],
+      "neighbors": {
+        "house": 0.86,
+        "french-house": 0.86,
+        "electroclash": 0.86,
+        "edm-bigroom": 0.88,
+        "dubstep": 0.8,
+        "tech-house": 0.86
+      }
+    },
+    "edm-bigroom": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "edm-bigroom",
+        "edm_bigroom",
+        "edm bigroom",
+        "edm",
+        "big room",
+        "progressive house"
+      ],
+      "coords": [
+        0.95,
+        0.9,
+        0.9
+      ],
+      "neighbors": {
+        "electro-house": 0.88,
+        "eurodance": 0.84,
+        "dance-pop": 0.82,
+        "trance": 0.82,
+        "dubstep": 0.78
+      }
+    },
+    "eurodance": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "eurodance"
+      ],
+      "coords": [
+        0.93,
+        0.83,
+        0.93
+      ],
+      "neighbors": {
+        "dance-pop": 0.82,
+        "italo-disco": 0.86,
+        "edm-bigroom": 0.84,
+        "trance": 0.8,
+        "house": 0.8
+      }
+    },
+    "italo-disco": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "italo-disco",
+        "italo_disco",
+        "italo disco"
+      ],
+      "coords": [
+        0.83,
+        0.65,
+        0.9
+      ],
+      "neighbors": {
+        "synth-pop": 0.86,
+        "nu-disco": 0.86,
+        "disco-funk": 0.84,
+        "french-house": 0.84,
+        "eurodance": 0.86,
+        "synthwave": 0.84,
+        "new-wave": 0.8
+      }
+    },
+    "synthwave": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "synthwave",
+        "retrowave"
+      ],
+      "coords": [
+        0.88,
+        0.63,
+        0.78
+      ],
+      "neighbors": {
+        "synth-pop": 0.88,
+        "darkwave": 0.86,
+        "chillwave": 0.86,
+        "italo-disco": 0.84,
+        "nu-disco": 0.78,
+        "melodic-techno": 0.76
+      }
+    },
+    "darkwave": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "darkwave",
+        "coldwave"
+      ],
+      "coords": [
+        0.83,
+        0.68,
+        0.68
+      ],
+      "neighbors": {
+        "gothic-rock": 0.9,
+        "post-punk": 0.84,
+        "synth-pop": 0.82,
+        "synthwave": 0.86,
+        "ebm": 0.86,
+        "electroclash": 0.8,
+        "industrial-rock": 0.8
+      }
+    },
+    "ebm": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "ebm"
+      ],
+      "coords": [
+        0.93,
+        0.88,
+        0.85
+      ],
+      "neighbors": {
+        "darkwave": 0.86,
+        "industrial-rock": 0.84,
+        "industrial-metal": 0.8,
+        "techno": 0.84,
+        "electroclash": 0.82
+      }
+    },
+    "techno": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "techno"
+      ],
+      "coords": [
+        0.98,
+        0.88,
+        0.95
+      ],
+      "neighbors": {
+        "melodic-techno": 0.88,
+        "tech-house": 0.88,
+        "trance": 0.82,
+        "ebm": 0.84,
+        "electroclash": 0.78,
+        "hard-techno": 0.9
+      }
+    },
+    "hard-techno": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "hard-techno",
+        "hard_techno",
+        "hard techno"
+      ],
+      "coords": [
+        0.99,
+        0.98,
+        0.96
+      ],
+      "neighbors": {
+        "techno": 0.9,
+        "ebm": 0.8,
+        "drum-and-bass": 0.76,
+        "dubstep": 0.76
+      }
+    },
+    "melodic-techno": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "melodic-techno",
+        "melodic_techno",
+        "melodic techno"
+      ],
+      "coords": [
+        0.93,
+        0.7,
+        0.85
+      ],
+      "neighbors": {
+        "techno": 0.88,
+        "deep-house": 0.86,
+        "trance": 0.86,
+        "synthwave": 0.76,
+        "downtempo": 0.76
+      }
+    },
+    "trance": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "trance"
+      ],
+      "coords": [
+        0.95,
+        0.8,
+        0.85
+      ],
+      "neighbors": {
+        "melodic-techno": 0.86,
+        "techno": 0.82,
+        "edm-bigroom": 0.82,
+        "eurodance": 0.8
+      }
+    },
+    "uk-garage": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "uk-garage",
+        "uk_garage",
+        "uk garage",
+        "2-step",
+        "garage house"
+      ],
+      "coords": [
+        0.88,
+        0.73,
+        0.95
+      ],
+      "neighbors": {
+        "house": 0.84,
+        "deep-house": 0.82,
+        "drum-and-bass": 0.84,
+        "club-pop": 0.84,
+        "rnb-modern": 0.8,
+        "hyperpop": 0.78,
+        "dubstep": 0.82
+      }
+    },
+    "drum-and-bass": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "drum-and-bass",
+        "drum_and_bass",
+        "drum and bass",
+        "dnb",
+        "jungle"
+      ],
+      "coords": [
+        0.93,
+        0.88,
+        0.98
+      ],
+      "neighbors": {
+        "uk-garage": 0.84,
+        "dubstep": 0.86,
+        "breakbeat": 0.88,
+        "hard-techno": 0.76
+      }
+    },
+    "dubstep": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "dubstep",
+        "brostep"
+      ],
+      "coords": [
+        0.96,
+        0.94,
+        0.93
+      ],
+      "neighbors": {
+        "drum-and-bass": 0.86,
+        "trap-electronic": 0.9,
+        "electro-house": 0.8,
+        "uk-garage": 0.82,
+        "phonk": 0.76
+      }
+    },
+    "trap-electronic": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "trap-electronic",
+        "trap_electronic",
+        "trap electronic",
+        "future bass",
+        "electronic trap"
+      ],
+      "coords": [
+        0.94,
+        0.88,
+        0.93
+      ],
+      "neighbors": {
+        "dubstep": 0.9,
+        "trap": 0.86,
+        "hyperpop": 0.8,
+        "phonk": 0.84,
+        "electro-house": 0.8
+      }
+    },
+    "breakbeat": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "breakbeat",
+        "big beat"
+      ],
+      "coords": [
+        0.85,
+        0.78,
+        0.95
+      ],
+      "neighbors": {
+        "drum-and-bass": 0.88,
+        "trip-hop": 0.82,
+        "electro-house": 0.8,
+        "uk-garage": 0.82,
+        "hip-hop-classic": 0.78
+      }
+    },
+    "trip-hop": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "trip-hop",
+        "trip_hop",
+        "trip hop"
+      ],
+      "coords": [
+        0.68,
+        0.33,
+        0.75
+      ],
+      "neighbors": {
+        "downtempo": 0.92,
+        "alt-rnb": 0.84,
+        "ambient-pop": 0.82,
+        "nu-jazz": 0.82,
+        "acid-jazz": 0.8,
+        "lo-fi-hiphop": 0.84,
+        "breakbeat": 0.82,
+        "art-pop": 0.78
+      }
+    },
+    "downtempo": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "downtempo",
+        "chillout",
+        "chill",
+        "lounge"
+      ],
+      "coords": [
+        0.73,
+        0.25,
+        0.68
+      ],
+      "neighbors": {
+        "trip-hop": 0.92,
+        "ambient": 0.86,
+        "ambient-pop": 0.84,
+        "chillwave": 0.82,
+        "nu-jazz": 0.84,
+        "deep-house": 0.8,
+        "lo-fi-hiphop": 0.86
+      }
+    },
+    "ambient": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "ambient"
+      ],
+      "coords": [
+        0.68,
+        0.08,
+        0.15
+      ],
+      "neighbors": {
+        "downtempo": 0.86,
+        "modern-classical": 0.82,
+        "ambient-pop": 0.78,
+        "post-rock": 0.78,
+        "cinematic-score": 0.8
+      }
+    },
+    "phonk": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "phonk",
+        "drift phonk"
+      ],
+      "coords": [
+        0.9,
+        0.9,
+        0.95
+      ],
+      "neighbors": {
+        "trap": 0.84,
+        "trap-electronic": 0.84,
+        "hip-hop-modern": 0.78,
+        "dubstep": 0.76
+      }
+    },
+    "hip-hop-classic": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "hip-hop-classic",
+        "hip_hop_classic",
+        "hip hop classic",
+        "hip-hop",
+        "hip hop",
+        "boom bap",
+        "old school hip-hop",
+        "west coast hip-hop",
+        "east coast hip-hop",
+        "gangsta rap"
+      ],
+      "coords": [
+        0.48,
+        0.68,
+        0.96
+      ],
+      "neighbors": {
+        "jazz-rap": 0.9,
+        "hip-hop-modern": 0.84,
+        "rnb-classic": 0.82,
+        "funk": 0.8,
+        "rap-rock": 0.76,
+        "alt-hiphop": 0.84,
+        "italian-hiphop": 0.8
+      }
+    },
+    "jazz-rap": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "jazz-rap",
+        "jazz_rap",
+        "jazz rap",
+        "conscious hip-hop"
+      ],
+      "coords": [
+        0.43,
+        0.5,
+        0.93
+      ],
+      "neighbors": {
+        "hip-hop-classic": 0.9,
+        "alt-hiphop": 0.9,
+        "neo-soul": 0.86,
+        "lo-fi-hiphop": 0.88,
+        "acid-jazz": 0.82,
+        "nu-jazz": 0.82
+      }
+    },
+    "alt-hiphop": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "alt-hiphop",
+        "alt_hiphop",
+        "alt hiphop",
+        "alternative hip-hop",
+        "abstract hip-hop",
+        "experimental hip-hop",
+        "cloud rap"
+      ],
+      "coords": [
+        0.6,
+        0.6,
+        0.88
+      ],
+      "neighbors": {
+        "jazz-rap": 0.9,
+        "hip-hop-classic": 0.84,
+        "hip-hop-modern": 0.86,
+        "alt-rnb": 0.84,
+        "psychedelic-pop": 0.76,
+        "trip-hop": 0.78,
+        "italian-hiphop": 0.76
+      }
+    },
+    "hip-hop-modern": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "hip-hop-modern",
+        "hip_hop_modern",
+        "hip hop modern",
+        "rap"
+      ],
+      "coords": [
+        0.73,
+        0.7,
+        0.95
+      ],
+      "neighbors": {
+        "trap": 0.92,
+        "alt-hiphop": 0.86,
+        "rnb-modern": 0.84,
+        "hip-hop-classic": 0.84,
+        "emo-rap": 0.82,
+        "drill": 0.82
+      }
+    },
+    "trap": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "trap",
+        "southern hip-hop"
+      ],
+      "coords": [
+        0.83,
+        0.78,
+        0.96
+      ],
+      "neighbors": {
+        "hip-hop-modern": 0.92,
+        "drill": 0.88,
+        "emo-rap": 0.84,
+        "trap-electronic": 0.86,
+        "phonk": 0.84,
+        "italian-trap": 0.86,
+        "reggaeton": 0.76
+      }
+    },
+    "drill": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "drill",
+        "uk drill"
+      ],
+      "coords": [
+        0.83,
+        0.88,
+        0.98
+      ],
+      "neighbors": {
+        "trap": 0.88,
+        "hip-hop-modern": 0.82,
+        "italian-trap": 0.82,
+        "uk-garage": 0.74
+      }
+    },
+    "emo-rap": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "emo-rap",
+        "emo_rap",
+        "emo rap"
+      ],
+      "coords": [
+        0.65,
+        0.63,
+        0.83
+      ],
+      "neighbors": {
+        "trap": 0.84,
+        "hip-hop-modern": 0.82,
+        "emo": 0.78,
+        "alt-rnb": 0.78,
+        "bedroom-pop": 0.74
+      }
+    },
+    "lo-fi-hiphop": {
+      "macro": "hiphop",
+      "family": "hiphop",
+      "aliases": [
+        "lo-fi-hiphop",
+        "lo_fi_hiphop",
+        "lo fi hiphop",
+        "lo-fi",
+        "lofi",
+        "lo-fi hip-hop"
+      ],
+      "coords": [
+        0.57,
+        0.22,
+        0.8
+      ],
+      "neighbors": {
+        "jazz-rap": 0.88,
+        "downtempo": 0.86,
+        "trip-hop": 0.84,
+        "nu-jazz": 0.84,
+        "bedroom-pop": 0.82,
+        "neo-soul": 0.82
+      }
+    },
+    "cantautorato": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "cantautorato",
+        "cantautori",
+        "italian singer-songwriter"
+      ],
+      "coords": [
+        0.15,
+        0.38,
+        0.33
+      ],
+      "neighbors": {
+        "italian-indie": 0.88,
+        "italian-pop": 0.84,
+        "italian-funk": 0.82,
+        "singer-songwriter": 0.88,
+        "indie-folk": 0.82,
+        "folk": 0.8,
+        "neapolitan-blues": 0.88,
+        "italian-pop-rock": 0.75
+      }
+    },
+    "italian-indie": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian-indie",
+        "italian_indie",
+        "italian indie",
+        "indie italiano",
+        "itpop"
+      ],
+      "coords": [
+        0.43,
+        0.53,
+        0.57
+      ],
+      "neighbors": {
+        "cantautorato": 0.88,
+        "italian-pop": 0.88,
+        "italian-funk": 0.88,
+        "indie-pop": 0.82,
+        "italian-rock": 0.82,
+        "italian-satire": 0.76
+      }
+    },
+    "italian-funk": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian-funk",
+        "italian_funk",
+        "italian funk",
+        "napoli",
+        "neapolitan",
+        "mediterranean"
+      ],
+      "coords": [
+        0.4,
+        0.6,
+        0.9
+      ],
+      "neighbors": {
+        "funk": 0.9,
+        "jazz-funk": 0.88,
+        "acid-jazz": 0.84,
+        "italian-indie": 0.88,
+        "cantautorato": 0.82,
+        "italian-pop": 0.82,
+        "disco-funk": 0.84,
+        "italian-satire": 0.8,
+        "neapolitan-blues": 0.86
+      }
+    },
+    "italian-pop": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian-pop",
+        "italian_pop",
+        "italian pop",
+        "italian",
+        "musica italiana",
+        "pop italiano"
+      ],
+      "coords": [
+        0.57,
+        0.55,
+        0.65
+      ],
+      "neighbors": {
+        "italian-indie": 0.88,
+        "cantautorato": 0.84,
+        "italian-funk": 0.82,
+        "italian-hiphop": 0.78,
+        "italian-rock": 0.8,
+        "mainstream-pop": 0.78,
+        "italo-disco": 0.76
+      }
+    },
+    "italian-rock": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian-rock",
+        "italian_rock",
+        "italian rock",
+        "rock italiano"
+      ],
+      "coords": [
+        0.3,
+        0.75,
+        0.57
+      ],
+      "neighbors": {
+        "italian-glam-rock": 0.88,
+        "italian-indie": 0.82,
+        "italian-pop": 0.8,
+        "alt-rock": 0.82,
+        "classic-rock": 0.76,
+        "pop-rock": 0.8
+      }
+    },
+    "italian-glam-rock": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian-glam-rock",
+        "italian_glam_rock",
+        "italian glam rock"
+      ],
+      "coords": [
+        0.35,
+        0.83,
+        0.63
+      ],
+      "neighbors": {
+        "glam-rock": 0.9,
+        "italian-rock": 0.88,
+        "hard-rock": 0.8,
+        "alt-rock": 0.8,
+        "punk-rock": 0.74
+      }
+    },
+    "italian-hiphop": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian-hiphop",
+        "italian_hiphop",
+        "italian hiphop",
+        "italian rap",
+        "rap italiano",
+        "hip-hop italiano",
+        "italian hip-hop"
+      ],
+      "coords": [
+        0.57,
+        0.7,
+        0.93
+      ],
+      "neighbors": {
+        "italian-trap": 0.88,
+        "italian-pop": 0.78,
+        "italian-funk": 0.78,
+        "hip-hop-classic": 0.8,
+        "alt-hiphop": 0.76,
+        "italian-satire": 0.76
+      }
+    },
+    "italian-trap": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian-trap",
+        "italian_trap",
+        "italian trap",
+        "trap italiana"
+      ],
+      "coords": [
+        0.78,
+        0.78,
+        0.95
+      ],
+      "neighbors": {
+        "italian-hiphop": 0.88,
+        "trap": 0.86,
+        "drill": 0.82,
+        "italian-pop": 0.74,
+        "reggaeton": 0.74
+      }
+    },
+    "italian-satire": {
+      "macro": "comedy",
+      "family": "comedy",
+      "aliases": [
+        "italian-satire",
+        "italian_satire",
+        "italian satire",
+        "demenziale",
+        "italian comedy",
+        "satira"
+      ],
+      "coords": [
+        0.5,
+        0.73,
+        0.8
+      ],
+      "neighbors": {
+        "italian-funk": 0.8,
+        "italian-indie": 0.76,
+        "italian-hiphop": 0.76,
+        "comedy-music": 0.82,
+        "italian-pop": 0.74
+      }
+    },
+    "reggaeton": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "reggaeton",
+        "urbano latino"
+      ],
+      "coords": [
+        0.78,
+        0.75,
+        0.98
+      ],
+      "neighbors": {
+        "latin-pop": 0.88,
+        "latin-trap": 0.9,
+        "dancehall": 0.88,
+        "afrobeats": 0.84,
+        "trap": 0.76,
+        "italian-trap": 0.74
+      }
+    },
+    "latin-trap": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "latin-trap",
+        "latin_trap",
+        "latin trap"
+      ],
+      "coords": [
+        0.8,
+        0.78,
+        0.96
+      ],
+      "neighbors": {
+        "reggaeton": 0.9,
+        "trap": 0.86,
+        "latin-pop": 0.82,
+        "hip-hop-modern": 0.8
+      }
+    },
+    "latin-pop": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "latin-pop",
+        "latin_pop",
+        "latin pop",
+        "latin"
+      ],
+      "coords": [
+        0.68,
+        0.65,
+        0.88
+      ],
+      "neighbors": {
+        "reggaeton": 0.88,
+        "latin-trap": 0.82,
+        "salsa-bachata": 0.82,
+        "mainstream-pop": 0.78,
+        "dance-pop": 0.78
+      }
+    },
+    "salsa-bachata": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "salsa-bachata",
+        "salsa_bachata",
+        "salsa bachata",
+        "salsa",
+        "bachata"
+      ],
+      "coords": [
+        0.25,
+        0.68,
+        0.95
+      ],
+      "neighbors": {
+        "latin-pop": 0.82,
+        "latin-jazz": 0.86,
+        "samba": 0.82,
+        "bossa-nova": 0.76
+      }
+    },
+    "latin-jazz": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "latin-jazz",
+        "latin_jazz",
+        "latin jazz"
+      ],
+      "coords": [
+        0.18,
+        0.53,
+        0.88
+      ],
+      "neighbors": {
+        "bossa-nova": 0.88,
+        "jazz": 0.84,
+        "salsa-bachata": 0.86,
+        "jazz-funk": 0.8,
+        "mpb": 0.82
+      }
+    },
+    "samba": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "samba"
+      ],
+      "coords": [
+        0.2,
+        0.7,
+        0.96
+      ],
+      "neighbors": {
+        "mpb": 0.86,
+        "bossa-nova": 0.84,
+        "salsa-bachata": 0.82,
+        "funk": 0.74
+      }
+    },
+    "afrobeats": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "afrobeats",
+        "afrobeat",
+        "afropop"
+      ],
+      "coords": [
+        0.68,
+        0.65,
+        0.96
+      ],
+      "neighbors": {
+        "dancehall": 0.88,
+        "reggaeton": 0.84,
+        "rnb-modern": 0.8,
+        "amapiano": 0.9,
+        "reggae": 0.78
+      }
+    },
+    "amapiano": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "amapiano"
+      ],
+      "coords": [
+        0.78,
+        0.63,
+        0.98
+      ],
+      "neighbors": {
+        "afrobeats": 0.9,
+        "deep-house": 0.84,
+        "house": 0.8,
+        "uk-garage": 0.78
+      }
+    },
+    "dancehall": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "dancehall"
+      ],
+      "coords": [
+        0.68,
+        0.75,
+        0.98
+      ],
+      "neighbors": {
+        "reggae": 0.88,
+        "reggaeton": 0.88,
+        "afrobeats": 0.88,
+        "hip-hop-classic": 0.74
+      }
+    },
+    "reggae": {
+      "macro": "latin",
+      "family": "latin",
+      "aliases": [
+        "reggae"
+      ],
+      "coords": [
+        0.28,
+        0.43,
+        0.88
+      ],
+      "neighbors": {
+        "dub": 0.9,
+        "dancehall": 0.88,
+        "ska-punk": 0.82,
+        "afrobeats": 0.78,
+        "soul": 0.72
+      }
+    },
+    "dub": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "dub"
+      ],
+      "coords": [
+        0.55,
+        0.38,
+        0.85
+      ],
+      "neighbors": {
+        "reggae": 0.9,
+        "trip-hop": 0.82,
+        "downtempo": 0.8,
+        "uk-garage": 0.74
+      }
+    },
+    "classical": {
+      "macro": "classical",
+      "family": "classical",
+      "aliases": [
+        "classical",
+        "orchestral",
+        "opera"
+      ],
+      "coords": [
+        0.03,
+        0.28,
+        0.08
+      ],
+      "neighbors": {
+        "modern-classical": 0.9,
+        "cinematic-score": 0.86,
+        "ambient": 0.74
+      }
+    },
+    "modern-classical": {
+      "macro": "classical",
+      "family": "classical",
+      "aliases": [
+        "modern-classical",
+        "modern_classical",
+        "modern classical",
+        "neoclassical",
+        "piano"
+      ],
+      "coords": [
+        0.15,
+        0.22,
+        0.1
+      ],
+      "neighbors": {
+        "classical": 0.9,
+        "cinematic-score": 0.88,
+        "ambient": 0.82,
+        "post-rock": 0.74
+      }
+    },
+    "cinematic-score": {
+      "macro": "classical",
+      "family": "classical",
+      "aliases": [
+        "cinematic-score",
+        "cinematic_score",
+        "cinematic score",
+        "video-game-ost",
+        "video game ost",
+        "vgm",
+        "game soundtrack",
+        "soundtrack",
+        "film score",
+        "score",
+        "video game music"
+      ],
+      "coords": [
+        0.25,
+        0.45,
+        0.2
+      ],
+      "neighbors": {
+        "modern-classical": 0.88,
+        "classical": 0.86,
+        "ambient": 0.8,
+        "anime-ost": 0.8,
+        "symphonic-metal": 0.7
+      }
+    },
+    "comedy-music": {
+      "macro": "comedy",
+      "family": "comedy",
+      "aliases": [
+        "comedy-music",
+        "comedy_music",
+        "comedy music",
+        "comedy",
+        "parody",
+        "novelty",
+        "funny",
+        "humour",
+        "humor",
+        "satire"
+      ],
+      "coords": [
+        0.5,
+        0.68,
+        0.65
+      ],
+      "neighbors": {
+        "italian-satire": 0.82,
+        "pop-rock": 0.65,
+        "electropop": 0.65,
+        "hip-hop-classic": 0.65
+      }
+    },
+    "children-cartoon": {
+      "macro": "specialty",
+      "family": "specialty",
+      "aliases": [
+        "children-cartoon",
+        "children_cartoon",
+        "children cartoon",
+        "children",
+        "kids",
+        "cartoon"
+      ],
+      "coords": [
+        0.5,
+        0.55,
+        0.65
+      ],
+      "neighbors": {}
+    },
+    "holiday": {
+      "macro": "specialty",
+      "family": "specialty",
+      "aliases": [
+        "holiday",
+        "christmas",
+        "xmas"
+      ],
+      "coords": [
+        0.3,
+        0.45,
+        0.45
+      ],
+      "neighbors": {}
+    },
+    "neapolitan-blues": {
+      "macro": "blues",
+      "family": "blues",
+      "aliases": [
+        "neapolitan_blues",
+        "neapolitan blues",
+        "napoli power",
+        "blues napoletano",
+        "pino daniele style",
+        "blues partenopeo",
+        "tarantella blues"
+      ],
+      "coords": [
+        0.18,
+        0.45,
+        0.35
+      ],
+      "neighbors": {
+        "cantautorato": 0.88,
+        "jazz-blues": 0.82,
+        "acoustic-blues": 0.78,
+        "funk": 0.72,
+        "italian-pop-rock": 0.65,
+        "italian-funk": 0.86,
+        "blues": 0.88,
+        "soul": 0.74
+      }
+    },
+    "jazz-blues": {
+      "macro": "blues",
+      "family": "blues",
+      "aliases": [
+        "jazz_blues",
+        "jazz blues",
+        "blues jazz",
+        "soul blues"
+      ],
+      "coords": [
+        0.15,
+        0.38,
+        0.55
+      ],
+      "neighbors": {
+        "blues": 0.9,
+        "neapolitan-blues": 0.82,
+        "jazz": 0.86,
+        "acid-jazz": 0.78,
+        "soul": 0.8
+      }
+    },
+    "acoustic-blues": {
+      "macro": "blues",
+      "family": "blues",
+      "aliases": [
+        "acoustic_blues",
+        "acoustic blues",
+        "delta blues",
+        "country blues",
+        "folk blues"
+      ],
+      "coords": [
+        0.06,
+        0.25,
+        0.28
+      ],
+      "neighbors": {
+        "blues": 0.92,
+        "neapolitan-blues": 0.78,
+        "folk": 0.84,
+        "singer-songwriter": 0.76,
+        "blues-rock": 0.76
+      }
+    },
+    "italian-pop-rock": {
+      "macro": "italian",
+      "family": "italian",
+      "aliases": [
+        "italian_pop_rock",
+        "italian pop rock",
+        "pop rock italiano",
+        "rock melodico italiano"
+      ],
+      "coords": [
+        0.35,
+        0.58,
+        0.48
+      ],
+      "neighbors": {
+        "italian-pop": 0.86,
+        "italian-rock": 0.88,
+        "cantautorato": 0.75,
+        "pop-rock": 0.86,
+        "neapolitan-blues": 0.65,
+        "italian-indie": 0.8
+      }
+    },
+    "dark-folk": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "dark_folk",
+        "dark folk",
+        "neofolk",
+        "neo-folk",
+        "apocalyptic folk",
+        "gothic folk"
+      ],
+      "coords": [
+        0.14,
+        0.3,
+        0.24
+      ],
+      "neighbors": {
+        "chamber-folk": 0.88,
+        "folk": 0.82,
+        "indie-folk": 0.82,
+        "gothic-rock": 0.74,
+        "post-rock": 0.72
+      }
+    },
+    "chamber-folk": {
+      "macro": "indie",
+      "family": "indie",
+      "aliases": [
+        "chamber_folk",
+        "chamber folk",
+        "baroque folk",
+        "orchestral folk"
+      ],
+      "coords": [
+        0.12,
+        0.24,
+        0.2
+      ],
+      "neighbors": {
+        "dark-folk": 0.88,
+        "indie-folk": 0.9,
+        "chamber-pop": 0.88,
+        "folk": 0.86,
+        "singer-songwriter": 0.84
+      }
+    },
+    "idm": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "idm",
+        "intelligent dance music",
+        "braindance",
+        "glitch",
+        "experimental electronica"
+      ],
+      "coords": [
+        0.92,
+        0.48,
+        0.92
+      ],
+      "neighbors": {
+        "breakcore": 0.84,
+        "ambient": 0.8,
+        "downtempo": 0.8,
+        "trip-hop": 0.78,
+        "techno": 0.78,
+        "electroclash": 0.76
+      }
+    },
+    "breakcore": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "breakcore",
+        "glitchcore",
+        "drill n bass"
+      ],
+      "coords": [
+        0.96,
+        0.92,
+        0.98
+      ],
+      "neighbors": {
+        "idm": 0.84,
+        "drum-and-bass": 0.88,
+        "hard-techno": 0.82,
+        "hyperpop": 0.78
+      }
+    },
+    "free-jazz": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "free_jazz",
+        "free jazz",
+        "avant-garde jazz",
+        "avant garde jazz"
+      ],
+      "coords": [
+        0.12,
+        0.65,
+        0.94
+      ],
+      "neighbors": {
+        "jazz": 0.82,
+        "jazz-fusion": 0.8,
+        "experimental-rock": 0.72
+      }
+    },
+    "italian-jazz": {
+      "macro": "jazz",
+      "family": "jazz",
+      "aliases": [
+        "italian_jazz",
+        "italian jazz",
+        "jazz italiano"
+      ],
+      "coords": [
+        0.16,
+        0.34,
+        0.6
+      ],
+      "neighbors": {
+        "jazz": 0.9,
+        "smooth-jazz": 0.84,
+        "neapolitan-blues": 0.74,
+        "cantautorato": 0.72,
+        "bossa-nova": 0.78
+      }
+    },
+    "deconstructed-club": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "deconstructed club",
+        "deconstructed",
+        "post club",
+        "post-club"
+      ],
+      "coords": [
+        0.94,
+        0.76,
+        0.88
+      ],
+      "neighbors": {
+        "hyperpop": 0.92,
+        "electroclash": 0.88,
+        "club-pop": 0.84,
+        "industrial-rock": 0.8,
+        "hip-house": 0.66,
+        "alt-pop": 0.1,
+        "indie-rock": 0.06
+      }
+    },
+    "hip-house": {
+      "macro": "electronic",
+      "family": "electronic",
+      "aliases": [
+        "hip house",
+        "hiphouse",
+        "hip hop house",
+        "rap house",
+        "house rap"
+      ],
+      "coords": [
+        0.86,
+        0.66,
+        0.86
+      ],
+      "neighbors": {
+        "house": 0.88,
+        "hip-hop-modern": 0.8,
+        "electro-house": 0.74,
+        "hyperpop": 0.7,
+        "club-pop": 0.7,
+        "alt-hiphop": 0.68,
+        "dance-pop": 0.62,
+        "deconstructed-club": 0.6
+      }
+    }
+  }
+}

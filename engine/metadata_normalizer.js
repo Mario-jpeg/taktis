@@ -253,10 +253,47 @@ function buildCanonicalTrackKey(artistStr = '', titleStr = '') {
   };
 }
 
+const WORKOUT_COMPILATION_LABEL_RE = /\b(power\s+music\s+workout|hits\s+of\s+the\s+music|workout\s+remix\s+factory)\b/i;
+const WORKOUT_MIX_TITLE_RE = /\(\s*workout\s+mix[^)]*\bbpm\b[^)]*\)/i;
+const CLUB_REMIX_TITLE_RE = /\b(remix|club\s*mix|extended\s*mix|house\s*mix)\b/i;
+const SEED_REMIX_TITLE_RE = /\b(remix|club\s*mix|dub\s*mix|extended\s*mix|house\s*mix|vip\s*mix|bootleg|rework|mashup)\b/i;
+
+function splitArtistSlashPrimary(artistStr = '') {
+  const raw = String(artistStr || '').trim();
+  if (!raw) return '';
+  const lower = raw.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (PRESERVED_GROUP_NAMES.has(lower) || /^[a-z0-9]{1,3}\/[a-z0-9]{1,3}$/i.test(raw)) return raw;
+  if (!raw.includes('/')) return raw;
+  const head = cleanCreditPiece(raw.split(/\s*\/\s*/)[0]);
+  return head || raw;
+}
+
+function isWorkoutCompilationTrack(artist, title = '', album = '') {
+  if (artist && typeof artist === 'object') {
+    const s = artist;
+    return WORKOUT_COMPILATION_LABEL_RE.test(`${s.artist || ''} ${s.album || ''}`)
+      || WORKOUT_MIX_TITLE_RE.test(`${s.title || ''}`);
+  }
+  return WORKOUT_COMPILATION_LABEL_RE.test(`${artist || ''} ${album || ''}`)
+    || WORKOUT_MIX_TITLE_RE.test(`${title || ''}`);
+}
+
+function hasClubRemixMarker(title) {
+  return CLUB_REMIX_TITLE_RE.test(String(title || ''));
+}
+
+function seedTitleIsRemix(title) {
+  return SEED_REMIX_TITLE_RE.test(String(title || ''));
+}
+
 module.exports = {
   PRESERVED_GROUP_NAMES,
   normalizeKeyText,
   parseArtistCredits,
   stripTitleVariantSuffixes,
   buildCanonicalTrackKey,
+  splitArtistSlashPrimary,
+  isWorkoutCompilationTrack,
+  hasClubRemixMarker,
+  seedTitleIsRemix,
 };

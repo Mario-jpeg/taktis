@@ -19,9 +19,214 @@ const { normalizeMatchKey: normalizeAudioMuseKey } = require('./audiomuse_client
 
 const DEFAULT_MIN_NAS_SCORE = 0.56;
 const DEFAULT_TIER_B_FLOOR = 0.44;
+const NAS_QUALITY_FLOOR = 0.58;
+const SMALL_AFFINE_NAS_THRESHOLD = 11;
+const CLASSIC_ERA_SCENE_WEIGHT = 0.42;
+const CLASSIC_ERA_WEIGHT = 0.58;
 const BRIDGE_CLOSE_AFFINITY = 0.85;
 const BRIDGE_SCARCITY_THRESHOLD = 2;
 const DEFAULT_DRIFT_LIMIT_HOPS = 2;
+
+// Spotify-calibrated queue rules (from spotify_queue_analysis.json)
+const SEED_CADENCE_PERIOD = 11; // ~2-3 seed artist plays per 30 slots (interval ~11 slots)
+const SEED_CADENCE_OFFSET_EUROVISION = 2; // #2, #9, #16 ... for eurovision
+const ARCANE_CADENCE_PERIOD = 11; // #1, #12, #23, #34, #45
+const ARCANE_TARGET_RATIO = 0.10;
+const ARCANE_MAX_RATIO = 0.16;
+const SEASONAL_CHRISTMAS_TARGET = 1.00;
+const SEASONAL_CHRISTMAS_MIN = 0.92;
+const EUROVISION_LOCK_TARGET = 1.00;
+const EUROVISION_LOCK_MIN = 0.90;
+const SCENE_LOCKS = Object.freeze({
+  italian: Object.freeze({ key: 'it', target: 0.98, min: 0.98 }),
+  jpop: Object.freeze({ key: 'ja', target: 1.00, min: 1.00 }),
+  latin: Object.freeze({ key: 'es-latin', target: 0.90, min: 0.90, floor: 0.74 }),
+});
+const ACOUSTIC_DELTAS = Object.freeze({
+  energySoft: 0.16,
+  energyHard: 0.34,
+  energyHardSlope: 0.55,
+  valenceSoft: 0.22,
+  danceabilitySoft: 0.16,
+  acousticnessSoft: 0.30,
+  softPenalty: 0.10,
+});
+
+// Anti-interlude/intro filter (radio/autoplay only; explicit seed is never filtered).
+const INTERLUDE_TITLE_RE = /\b(intro|interlude|intermezzo|outro|skit|prelude|chromatica\s+(?:i|ii|iii))\b/i;
+const UMBRELLA_G1_CADENCE = new Set([
+  'pop', 'rock', 'indie', 'indie-pop', 'alt-pop', 'mainstream-pop', 'pop-rock', 'alt-rock', 'indie-rock',
+  'electronic', 'dance', 'hip-hop', 'hiphop', 'rap', 'metal', 'classic-rock', 'singer-songwriter', 'cantautorato', 'italian-pop',
+]);
+const CLUB_DANCE_SEED_GENRES = new Set([
+  'house', 'deep-house', 'tech-house', 'techno', 'hard-techno', 'melodic-techno', 'electro-house',
+  'french-house', 'edm-bigroom', 'eurodance', 'italo-dance', 'club-pop', 'trance', 'hardstyle',
+  'dance-pop', 'hyperpop', 'nu-disco',
+]);
+const CLUB_HOUSE_CANDIDATE_GENRES = new Set([
+  'house', 'deep-house', 'tech-house', 'techno', 'hard-techno', 'melodic-techno', 'electro-house',
+  'french-house', 'edm-bigroom', 'eurodance', 'italo-dance', 'club-pop', 'trance', 'hardstyle',
+]);
+const HALF_TIME_BPM_GENRES = new Set(['trap', 'dubstep', 'drum-and-bass', 'trip-hop', 'italian-trap', 'drill']);
+
+function isClubHouseBlockedForSeed(seedP, candP) {
+  const seedGenres = Array.isArray(seedP?.genres) ? seedP.genres : [];
+  if (seedGenres.some((g) => CLUB_DANCE_SEED_GENRES.has(g))) return false;
+  const candGenres = Array.isArray(candP?.genres) ? candP.genres : [];
+  if (candGenres.some((g) => CLUB_HOUSE_CANDIDATE_GENRES.has(g))) return true;
+  const seedEnergy = typeof seedP?.energy === 'number'
+    ? seedP.energy
+    : (Array.isArray(seedP?.coords) ? seedP.coords[1] : 0.5);
+  if (seedEnergy < 0.62) {
+    const dance = Number(candP?.danceability ?? candP?.audioVector?.danceability ?? 0);
+    const electronicity = Number(candP?.electronicity ?? candP?.audioVector?.electronicity ?? 0);
+    if (dance > 0.78 && electronicity > 0.72) return true;
+  }
+  return false;
+}
+
+function allowsOctaveBpmDoubling(passport, bpm) {
+  if (!(bpm > 0 && bpm < 82)) return false;
+  const genres = Array.isArray(passport?.genres) ? passport.genres : [];
+  if (genres.some((g) => HALF_TIME_BPM_GENRES.has(g))) return true;
+  const energy = typeof passport?.energy === 'number' ? passport.energy : passport?.coords?.[1];
+  return typeof energy === 'number' && energy >= 0.65;
+}
+
+function normalizedBpmForDiff(bpm, passport) {
+  if (!(bpm > 0) || bpm < 40) return bpm;
+  if (bpm < 82) return allowsOctaveBpmDoubling(passport, bpm) ? bpm * 2 : bpm;
+  if (bpm > 165) return bpm / 2;
+  return bpm;
+}
+function isInterludeTrack(song) {
+  if (!song) return false;
+  const dur = Number(song.duration || 0);
+  if (dur > 0 && dur < 90) return true;
+  return INTERLUDE_TITLE_RE.test(String(song.title || ''));
+}
+function computeCandidateAcousticSimilarity(seedP, candP) {
+  if (!seedP || !candP) return 0;
+  const dims = [
+    ['energy', 1.0], ['valence', 1.1], ['danceability', 1.1], ['acousticness', 1.1], ['electronicity', 1.2],
+  ];
+  let sum = 0;
+  let weight = 0;
+  for (const [key, w] of dims) {
+    const a = seedP[key] ?? seedP.audioVector?.[key];
+    const b = candP[key] ?? candP.audioVector?.[key];
+    if (typeof a !== 'number' || typeof b !== 'number' || !Number.isFinite(a) || !Number.isFinite(b)) continue;
+    sum += Math.max(0, 1 - Math.abs(a - b) * 1.25) * w;
+    weight += w;
+  }
+  const bpmA = Number(seedP.bpm ?? seedP.audioVector?.bpm ?? 0);
+  const bpmB = Number(candP.bpm ?? candP.audioVector?.bpm ?? 0);
+  if (bpmA > 40 && bpmB > 40) {
+    sum += Math.max(0, 1 - Math.abs(bpmA - bpmB) / 60);
+    weight += 1;
+  }
+  return weight > 0 ? sum / weight : 0;
+}
+
+// Fail-closed macro/language guards for incomplete or fallback metadata.
+function normalizeMacroToken(value) {
+  const token = String(value || '').toLowerCase().trim();
+  if (!token || token === 'other' || token === 'unknown' || token === 'undefined' || token === 'null') return '';
+  return token;
+}
+
+function resolveGenreMacroToken(genre) {
+  if (!genre) return '';
+  return normalizeMacroToken(matrix.getGenreMacro(String(genre)));
+}
+
+function getEffectiveScene(passport) {
+  const rawScene = String(passport?.scene || '').toLowerCase().trim();
+  if (rawScene && rawScene !== 'global') return rawScene;
+  const lang = String(passport?.vocalLanguage || '').toLowerCase().trim();
+  if (lang === 'it') return 'italian';
+  if (lang === 'ja') return 'jpop';
+  if (lang === 'ko') return 'kpop';
+  return rawScene || 'global';
+}
+
+function getPassportLanguage(passport) {
+  return String(passport?.vocalLanguage || '').toLowerCase().trim();
+}
+
+function collectStrictCandidateMacros(candidatePassport, candidateTrack) {
+  const macros = [];
+  const add = (token) => {
+    const m = normalizeMacroToken(token);
+    if (m && !macros.includes(m)) macros.push(m);
+  };
+  if (candidatePassport) {
+    add(candidatePassport.primaryMacro);
+    if (Array.isArray(candidatePassport.genres)) {
+      for (const g of candidatePassport.genres) {
+        const m = resolveGenreMacroToken(g);
+        if (m) {
+          add(m);
+          break;
+        }
+      }
+    }
+  }
+  if (candidateTrack) {
+    if (candidateTrack.genre) add(resolveGenreMacroToken(String(candidateTrack.genre).split(/[,;\/|]+/)[0]));
+    if (!macros.length && Array.isArray(candidateTrack.genres)) {
+      for (const g of candidateTrack.genres) {
+        const name = typeof g === 'string' ? g : g?.name;
+        if (!name) continue;
+        const m = resolveGenreMacroToken(String(name).split(/[,;\/|]+/)[0]);
+        if (m) {
+          add(m);
+          break;
+        }
+      }
+    }
+  }
+  return macros;
+}
+
+function isMacroVetoedStrict(seedPassport, anchorPassport, candidatePassport, candidateTrack) {
+  const anchor = anchorPassport || seedPassport;
+  const seedMacro = normalizeMacroToken(anchor?.primaryMacro)
+    || resolveGenreMacroToken(anchor?.genres?.[0])
+    || normalizeMacroToken(seedPassport?.primaryMacro)
+    || resolveGenreMacroToken(seedPassport?.genres?.[0]);
+  if (!seedMacro) return false;
+  const candidateMacros = collectStrictCandidateMacros(candidatePassport, candidateTrack);
+  // Missing/fallback-only candidate macro: fail closed, never bypass the macro veto.
+  if (candidateMacros.length === 0) return true;
+  for (const candidateMacro of candidateMacros) {
+    if (matrix.getMacroCompatibility(seedMacro, candidateMacro) <= matrix.MACRO_VETO_THRESHOLD) return true;
+  }
+  return false;
+}
+
+function isSceneOrLanguageVetoStrict(seedPassport, anchorPassport, candidatePassport, candidateTrack) {
+  const anchor = anchorPassport || seedPassport;
+  const seedScene = getEffectiveScene(anchor);
+  const seedLang = getPassportLanguage(anchor) || getPassportLanguage(seedPassport);
+  const candidate = candidatePassport || candidateTrack;
+  const candScene = getEffectiveScene(candidate);
+  const candLang = getPassportLanguage(candidate);
+  const seedIsItalian = seedScene === 'italian' || seedLang === 'it';
+  const candIsItalian = candScene === 'italian' || candLang === 'it';
+  // Italian scene is fully closed in both directions: no IT entry into non-IT seeds, no exit from IT seeds.
+  if (seedIsItalian !== candIsItalian) return true;
+  // Closed regional scenes: never cross unless the seed belongs to the same scene.
+  if (seedScene !== 'global' && seedScene !== 'latin' && seedScene !== 'french' && candScene !== seedScene) {
+    return true;
+  }
+  if (!seedIsItalian && seedScene === 'global') {
+    if (['jpop', 'kpop', 'nordic', 'german', 'slavic', 'turkish'].includes(candScene)) return true;
+    // Explicit non-English vocal language cannot enter an English/non-IT seed.
+    if ((seedLang === 'en' || !seedLang) && candLang && ['it', 'ja', 'ko', 'ru', 'tr', 'de'].includes(candLang)) return true;
+  }
+  return false;
+}
 
 /**
  * Universal Multiplicative Veto Scoring Formula:
@@ -77,13 +282,28 @@ function detectContextTags(song, passport) {
   const children = genres.includes('children-cartoon') || CHILDREN_CONTEXT_RE.test(text);
   const halloween = HALLOWEEN_CONTEXT_RE.test(text);
   const soundtrack = SOUNDTRACK_THEME_GENRES.has(genres[0]);
-  return { holiday, comedy, children, halloween, soundtrack };
+  const seasonalLock = passport?.seasonalLock || null;
+  const contextEcosystem = passport?.contextEcosystem || null;
+  const contextFranchise = passport?.contextFranchise || null;
+  return {
+    holiday,
+    comedy,
+    children,
+    halloween,
+    soundtrack,
+    christmas: seasonalLock === 'christmas' || holiday,
+    eurovision: contextEcosystem === 'eurovision',
+    arcane: contextFranchise === 'arcane',
+    seasonalLock,
+    contextEcosystem,
+    contextFranchise,
+  };
 }
 
-function octaveBpmDiff(bpmA, bpmB) {
+function octaveBpmDiff(bpmA, bpmB, passportA = null, passportB = null) {
   if (!bpmA || !bpmB || bpmA < 40 || bpmB < 40) return null;
-  const fA = bpmA < 82 ? bpmA * 2 : bpmA > 165 ? bpmA / 2 : bpmA;
-  const fB = bpmB < 82 ? bpmB * 2 : bpmB > 165 ? bpmB / 2 : bpmB;
+  const fA = normalizedBpmForDiff(bpmA, passportA);
+  const fB = normalizedBpmForDiff(bpmB, passportB);
   return Math.abs(fA - fB);
 }
 
@@ -136,6 +356,40 @@ function softmaxPick(scoredCandidates, topK = 5, temperature = 0.065, determinis
     if (r <= 0) return slice[i];
   }
   return slice[0];
+}
+
+function normalizeArtistKey(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  let primary = raw;
+  try {
+    const parsed = normalizer.parseArtistCredits(raw, '');
+    if (parsed && parsed.primaryArtist) primary = parsed.primaryArtist;
+  } catch {}
+  primary = String(primary || raw)
+    .replace(/\s+(?:feat\.?|ft\.?)\s+.*$/i, '')
+    .trim();
+  return primary
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^the\s+/, '')
+    .trim();
+}
+
+function normalizeDedupTitle(titleStr, artistStr = '') {
+  const original = String(titleStr || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!original) return '';
+  let t = original;
+  let prev;
+  do {
+    prev = t;
+    t = t.replace(/\s*[\(\[][^\(\)\[\]]*[\)\]]\s*$/, '').trim();
+  } while (t !== prev);
+  if (!t) {
+    // Never collapse a fully-bracketed title (e.g. "(Untitled)") to an empty key.
+    t = original.replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim() || original;
+  }
+  return t;
 }
 
 function normalizeTitleSig(titleStr, artistStr, getPrimaryArtist, normalizeText) {
@@ -214,7 +468,32 @@ function computeDossierTieBreaker(activeUserProfile, maturity, item) {
     eraSignal * 0.15 +
     Math.min(1, artAff * 0.5 + trkAff * 0.5 + completionBoost) * 0.40 +
     skipPenalty;
-  return Math.max(-1.0, Math.min(1.0, rawSignal));
+
+  // Front-loaded Dossier positional multiplier (position <= 10 -> 1.56, position > 10 -> 0.89)
+  // applied BEFORE renormalization; final tie-break is capped at +/-18% by maturity.
+  let dossierPosition = null;
+  const trackAffEntry = activeUserProfile.trackAffinities?.[item.sig];
+  if (trackAffEntry && typeof trackAffEntry === 'object' && Number.isFinite(Number(trackAffEntry.position))) {
+    dossierPosition = Number(trackAffEntry.position);
+  }
+  if (dossierPosition === null && activeUserProfile.trackPositions) {
+    const tp = activeUserProfile.trackPositions[item.sig] ?? activeUserProfile.trackPositions[String(item.song?.id)];
+    if (Number.isFinite(Number(tp))) dossierPosition = Number(tp);
+  }
+  if (dossierPosition === null && Array.isArray(activeUserProfile.topTracks)) {
+    const idx = activeUserProfile.topTracks.findIndex((t) => {
+      if (!t || typeof t !== 'object') return false;
+      if (t.sig && t.sig === item.sig) return true;
+      const tArt = normalizeTitleSig(t.artist || '', t.title || '', (s) => String(s || '').toLowerCase(), (s) => String(s || '').toLowerCase());
+      return tArt === String(item.artist || '').toLowerCase() && String(t.title || '').toLowerCase().trim() === String(item.song?.title || '').toLowerCase().trim();
+    });
+    if (idx >= 0) dossierPosition = Number(activeUserProfile.topTracks[idx].position) || (idx + 1);
+  }
+  let adjustedSignal = rawSignal;
+  if (Number.isFinite(dossierPosition) && dossierPosition > 0) {
+    adjustedSignal *= dossierPosition <= 10 ? 1.56 : 0.89;
+  }
+  return Math.max(-1.0, Math.min(1.0, adjustedSignal));
 }
 
 function isUserDossierBlocked(activeUserProfile, itemSig, trackId, artistKey) {
@@ -239,6 +518,7 @@ function buildDiscoveryCandidatePool({
   lastFmData,
   nasSigSet,
   seedP,
+  anchorP = null,
   seedPrimary,
   seedTitNorm,
   seedIsInstrumental,
@@ -246,12 +526,13 @@ function buildDiscoveryCandidatePool({
   seedIsChildren,
   seedIsHoliday,
   seedFlags,
+  seedTitleAllowsRemix = false,
   clientUser,
   cataloger,
   getNegativePenalty,
   isSeasonalOrJunkTrack,
   getPrimaryArtist,
-  normalizeArtistKey,
+  normalizeArtistKey: _injectedNormalizeArtistKey,
   normalizeText,
 }) {
   const VARIANT_JUNK_REGEX = /\b(instrumental|acappella|acapella|karaoke|rehearsal|demo version|commentary|sped up|slowed|8d audio)\b/i;
@@ -262,6 +543,8 @@ function buildDiscoveryCandidatePool({
 
   const pushRawCandidate = (artist, title, meta = {}) => {
     if (!artist || !title) return;
+    if (normalizer.isWorkoutCompilationTrack(artist, title, meta.album || '')) return;
+    if (!seedTitleAllowsRemix && normalizer.hasClubRemixMarker(title)) return;
     if (!seedIsInstrumental && VARIANT_JUNK_REGEX.test(title)) return;
     if (!seedIsCoverOrOst && (COVER_OR_OST_REGEX.test(`${title} ${meta.album || ''}`) || COVER_BAND_ARTIST_RE.test(artist))) return;
     const pseudoSong = {
@@ -277,18 +560,25 @@ function buildDiscoveryCandidatePool({
     };
     if (isSeasonalOrJunkTrack(pseudoSong, { ...seedFlags, allowHoliday: seedIsHoliday })) return;
 
+    if (isInterludeTrack(pseudoSong)) return;
     const canonical = normalizer.buildCanonicalTrackKey(artist, title);
     const cArt = canonical.primaryArtistNormalized || getPrimaryArtist(artist);
     const cArtKey = normalizeArtistKey(canonical.primaryArtist || artist || cArt);
     const cTit = canonical.canonicalTitleKey || normalizeTitleSig(title, artist, getPrimaryArtist, normalizeText);
+    const cDedupTit = normalizeDedupTitle(title, artist);
     const sig = `${cArt}:${cTit}`;
     const canonicalKey = canonical.canonicalKey || `${cArt}::${cTit}`;
+    const dedupSig = cArtKey && cDedupTit ? `${cArtKey}:${cDedupTit}` : '';
     if (!cArt || !cTit) return;
+    const seedPrimaryKey = normalizeArtistKey(seedPrimary || '');
+    const seedDedupTit = normalizeDedupTitle(seedP?.title || seedTitNorm || '');
     if (cArt === seedPrimary && cTit === seedTitNorm) return;
-    if (nasSigSet.has(sig) || nasSigSet.has(canonicalKey) || seenSigs.has(sig) || seenSigs.has(canonicalKey)) return;
+    if (cArtKey && seedPrimaryKey && cArtKey === seedPrimaryKey && cDedupTit === seedDedupTit) return;
+    if (nasSigSet.has(sig) || nasSigSet.has(canonicalKey) || (dedupSig && nasSigSet.has(dedupSig)) || seenSigs.has(sig) || seenSigs.has(canonicalKey) || (dedupSig && seenSigs.has(dedupSig))) return;
     if (getNegativePenalty(sig, clientUser) > 0 || (cArt !== seedPrimary && getNegativePenalty(cArt, clientUser) > 0)) return;
     seenSigs.add(sig);
     seenSigs.add(canonicalKey);
+    if (dedupSig) seenSigs.add(dedupSig);
 
     // Track-First Discovery: ZERO genre or fake year inheritance from the seed!
     const candP = cataloger.synthesizePassport(pseudoSong, {
@@ -300,20 +590,21 @@ function buildDiscoveryCandidatePool({
       deepEnriched: false,
     });
     if (!candP) return;
-    // Universal Macro-Family Veto on Discovery candidates
-    if (seedP?.genres?.[0] && candP.genres?.[0] && matrix.isMacroVetoed(seedP.genres[0], candP.genres[0])) {
+    if (isClubHouseBlockedForSeed(seedP, candP)) return;
+    // Universal Macro-Family Veto on Discovery candidates (fail-closed on missing/fallback metadata)
+    if (isMacroVetoedStrict(seedP, anchorP, candP, pseudoSong)) {
       return;
     }
     const candCtx = detectContextTags(pseudoSong, candP);
     if (!seedIsChildren && candCtx.children) return;
-    if (!seedIsHoliday && candCtx.holiday) return;
+    const candIsChristmas = candP.seasonalLock === 'christmas' || candCtx.christmas || candCtx.holiday;
+    if (Boolean(seedP?.seasonalLock === 'christmas' || seedIsHoliday) !== candIsChristmas) return;
+    if (seedP?.contextEcosystem === 'eurovision' && candP.contextEcosystem !== 'eurovision' && !candCtx.eurovision) return;
     if (!seedHasComedy && candCtx.comedy) return;
     if (candCtx.halloween && !HALLOWEEN_CONTEXT_RE.test(`${seedP?.artist || ''} ${seedP?.title || ''}`)) return;
-    // Enforce scene continuity in discovery pool so non-matching languages don't pollute regional or global seeds
-    if (seedP?.scene === 'italian' && candP.scene !== 'italian') return;
+    // Enforce closed scene/language continuity in discovery pool (Italian is closed in both directions)
+    if (isSceneOrLanguageVetoStrict(seedP, anchorP, candP, pseudoSong)) return;
     if (seedP?.scene === 'latin' && candP.scene !== 'latin') return;
-    if (seedP?.scene === 'french' && candP.scene !== 'french') return;
-    if (seedP?.scene === 'global' && ['nordic', 'german', 'slavic', 'turkish'].includes(candP.scene)) return;
 
     const seedMatch = matrix.computeFourGenreMatch(seedP.genres, candP.genres, seedP.coords, candP.coords);
     if (seedMatch.score < 0.42 && (meta.match || 0) < 0.78) return;
@@ -331,6 +622,8 @@ function buildDiscoveryCandidatePool({
       sig,
       canonicalKey,
       canonicalTitleKey: cTit,
+      dedupTitleKey: cDedupTit,
+      dedupSig,
       passport: candP,
       hasOwnGenres: Array.isArray(candP.sources) && candP.sources.length > 0,
       seedMatch,
@@ -389,6 +682,7 @@ function selectMatrixDiscoveryCandidateSync({
   cursorCoords,
   prevPassport,
   seedP,
+  anchorP = null,
   seedYear,
   currentSlot,
   minPeerDelta,
@@ -397,6 +691,8 @@ function selectMatrixDiscoveryCandidateSync({
   usedCanonicalTitleSlots,
   lastPlayedAtSlot,
   discoveryArtistUsage,
+  artistUsage = null,
+  getArtistLimit = null,
   deterministic,
   maxDiscPerArtist = 1,
   minScore = DEFAULT_MIN_NAS_SCORE,
@@ -404,21 +700,27 @@ function selectMatrixDiscoveryCandidateSync({
   if (!Array.isArray(discoveryPool) || discoveryPool.length === 0) return null;
 
   const scored = [];
+  const overLimitScored = [];
   for (const cand of discoveryPool) {
     if (usedSigs.has(cand.sig)) continue;
+    if (cand.dedupSig && usedSigs.has(cand.dedupSig)) continue;
     if (usedCanonicalKeys && cand.canonicalKey && usedCanonicalKeys.has(cand.canonicalKey)) continue;
-    if (usedCanonicalTitleSlots && cand.canonicalTitleKey) {
-      const lastTitleSlot = usedCanonicalTitleSlots.get(cand.canonicalTitleKey);
+    const titleSlotKey = cand.dedupTitleKey || cand.canonicalTitleKey;
+    if (usedCanonicalTitleSlots && titleSlotKey) {
+      const lastTitleSlot = usedCanonicalTitleSlots.get(titleSlotKey);
       if (lastTitleSlot !== undefined && (currentSlot - lastTitleSlot) < 12) continue;
     }
-    if ((discoveryArtistUsage.get(cand.cArt) || 0) >= maxDiscPerArtist) continue;
 
     const lastSlot = lastPlayedAtSlot.get(cand.artKey);
     if (lastSlot !== undefined && (currentSlot - lastSlot) < minPeerDelta) continue;
+    const artistPlays = artistUsage ? (artistUsage.get(cand.artKey) || 0) : (discoveryArtistUsage.get(cand.cArt) || 0);
+    const discArtistPlays = discoveryArtistUsage.get(cand.cArt) || discoveryArtistUsage.get(cand.artKey) || 0;
+    const artistLimit = typeof getArtistLimit === 'function'
+      ? Math.max(1, Number(getArtistLimit(cand.artKey, currentSlot)) || maxDiscPerArtist)
+      : maxDiscPerArtist;
+    const artistOverLimit = discArtistPlays >= maxDiscPerArtist || artistPlays >= artistLimit;
 
     const candP = cand.passport;
-    // Strict Universal Macro-Family Veto on Discovery
-    if (seedP?.genres?.[0] && candP?.genres?.[0] && matrix.isMacroVetoed(seedP.genres[0], candP.genres[0])) continue;
     const cursorMatch = matrix.computeFourGenreMatch(cursorGenres, candP.genres, cursorCoords, candP.coords);
     const matrixScore = 0.60 * cursorMatch.score + 0.40 * cand.seedMatch.score;
     const discHop = seedP?.genres?.[0] && candP?.genres?.[0]
@@ -427,7 +729,7 @@ function selectMatrixDiscoveryCandidateSync({
     if (discHop > 2) continue;
 
     let rhythmScore = 0.85;
-    const bpmDiff = octaveBpmDiff(prevPassport.bpm, cand.bpm);
+    const bpmDiff = octaveBpmDiff(prevPassport.bpm, cand.bpm, prevPassport, cand.passport);
     if (bpmDiff !== null) {
       rhythmScore = Math.max(0.12, Math.exp(-bpmDiff / 18));
     }
@@ -441,17 +743,23 @@ function selectMatrixDiscoveryCandidateSync({
       sceneFactor = candP.scene === seedP.scene ? 1.0 : 0.35;
     }
 
+    const isClassicEraSeed = seedYear > 1950 && seedYear < 2000;
     let eraFactor = 0.78;
     if (seedYear > 1950 && cand.year > 1950) {
       const eraDiff = Math.abs(seedYear - cand.year);
-      const rawEra = Math.exp(-eraDiff / 20);
-      eraFactor = matrixScore >= 0.78 ? Math.max(0.45, rawEra) : Math.max(0.20, rawEra);
+      const rawEra = Math.exp(-eraDiff / (isClassicEraSeed ? 17 : 20));
+      eraFactor = matrixScore >= 0.78 ? Math.max(0.40, rawEra) : Math.max(0.16, rawEra);
     }
 
     const graphScore = cand.hop === 1 ? (0.65 + cand.graphMatch * 0.35) : (0.45 + cand.graphMatch * 0.30);
     const genreDimension = Math.min(1.0, Math.max(matrixScore, cand.hop === 1 && cand.graphMatch >= 0.75 ? matrixScore * 0.85 + graphScore * 0.15 : matrixScore));
     const audioDimension = Math.min(1.0, rhythmScore * 0.65 + (cursorMatch.coordSim || matrixScore) * 0.35);
-    const eraLangDimension = Math.min(1.0, sceneFactor * 0.75 + eraFactor * 0.25);
+    const eraLangDimension = Math.min(
+      1.0,
+      isClassicEraSeed
+        ? sceneFactor * CLASSIC_ERA_SCENE_WEIGHT + eraFactor * CLASSIC_ERA_WEIGHT
+        : sceneFactor * 0.75 + eraFactor * 0.25
+    );
 
     let score = computeMultiplicativeScore(audioDimension, genreDimension, eraLangDimension);
     if (seedP.scene === 'italian' && candP.scene !== 'italian') score -= 0.32;
@@ -482,10 +790,12 @@ function selectMatrixDiscoveryCandidateSync({
 
     const floor = Number.isFinite(Number(minScore)) ? Number(minScore) : DEFAULT_MIN_NAS_SCORE;
     if (score >= (discHop >= 2 ? Math.max(floor, 0.62) : floor)) {
-      scored.push({ cand, score });
+      if (artistOverLimit) overLimitScored.push({ cand, score });
+      else scored.push({ cand, score });
     }
   }
 
+  if (scored.length === 0 && overLimitScored.length > 0) scored.push(...overLimitScored);
   if (scored.length === 0) return null;
   const picked = softmaxPick(scored, 5, 0.075, deterministic);
   return picked ? { ...picked.cand, score: Math.round(picked.score * 1000) / 1000 } : null;
@@ -525,9 +835,14 @@ async function generateMatrixQueue(params) {
     extractFeaturedArtists,
     normalizeText,
     getPrimaryArtist,
-    normalizeArtistKey,
+    normalizeArtistKey: _injectedNormalizeArtistKey,
     seedClustersLegacy = [],
     seedFlags = {},
+    anchorSeedSong = null,
+    anchorSeedPassport = null,
+    anchorSeedId = null,
+    isReplenish = false,
+    slotOffset = 0,
   } = params;
 
   const isDeepVault = trajectoryMode === 'deep_vault';
@@ -542,31 +857,16 @@ async function generateMatrixQueue(params) {
     ? Math.round(rawOasisMin)
     : (nasTracks.length >= 150 ? 15 : Math.max(3, Math.min(15, Math.floor(nasTracks.length * 0.12))));
 
-  const guardVerdict = discoveryGuard
-    ? discoveryGuard.evaluatePermission(clientUser, {
-        enableDiscovery: effectiveEnableDiscovery,
-        connectorConfigured: discoveryContext?.connectorConfigured !== undefined
-          ? Boolean(discoveryContext.connectorConfigured)
-          : Boolean(typeof resolveDeezerDiscoveryTrack === 'function' || discoveryPoolCheck()),
-        isSkip: Boolean(discoveryContext?.isSkip),
-        isPrefetch: Boolean(discoveryContext?.isPrefetch),
-        playbackProgress: typeof discoveryContext?.playbackProgress === 'number' ? discoveryContext.playbackProgress : null,
-      })
-    : null;
   function discoveryPoolCheck() {
     return Boolean(deezerData?.discoveryCandidates?.length || lastFmData?.discoveryCandidates?.length);
   }
-  const externalDiscoveryAllowed = effectiveEnableDiscovery && (!guardVerdict || guardVerdict.allowed);
-  const maxExternalDiscoveries = guardVerdict
-    ? (guardVerdict.allowed ? guardVerdict.maxNewDiscoveries : 0)
-    : count;
 
   // Universal Cold-Start Adaptive Weights!
   // Brand-new account (maturity = 0) -> 0% personal, redistributed cleanly to Matrix/Acoustic/Graph!
-  // Mature account (maturity = 1)    -> 8% personal (strictly gated), 34% Matrix, 25% Acoustic, 20% Graph, 13% Scene/Era!
+  // Mature account (maturity = 1)    -> 18% personal (strictly gated, front-loaded +/-18% tie-breaker)
   const maturity = computeProfileMaturity(activeUserProfile);
-  const wPersonal = 0.08 * maturity;
-  const unusedPersonal = 0.08 - wPersonal;
+  const wPersonal = 0.18 * maturity;
+  const unusedPersonal = 0.18 - wPersonal;
   const wMatrix = 0.34 + unusedPersonal * 0.50;
   const wAcoustic = 0.25 + unusedPersonal * 0.30;
   const wGraph = 0.20 + unusedPersonal * 0.20;
@@ -579,6 +879,15 @@ async function generateMatrixQueue(params) {
   const seedArtKey = normalizeArtistKey(seedCanonical.primaryArtist || seedSong.artist || seedPrimary);
   const seedTitNorm = seedCanonical.canonicalTitleKey || normalizeTitleSig(seedSong.title || '', seedSong.artist || '', getPrimaryArtist, normalizeText);
   const seedCanonicalKey = seedCanonical.canonicalKey || `${seedPrimary}::${seedTitNorm}`;
+  // Infinite queue replenish: anchor hop/veto/locks/cadence phase to the ORIGINAL seed.
+  const anchorSong = anchorSeedSong || seedSong;
+  const anchorP = anchorSeedPassport || (anchorSong && String(anchorSong.id || '') !== String(seedSong.id || '')
+    ? await cataloger.ensureSeedPassport(anchorSong)
+    : seedP);
+  const anchorCanonical = normalizer.buildCanonicalTrackKey(anchorSong.artist || '', anchorSong.title || '');
+  const anchorPrimary = anchorCanonical.primaryArtistNormalized || getPrimaryArtist(anchorSong.artist || '');
+  const anchorArtKey = normalizeArtistKey(anchorCanonical.primaryArtist || anchorSong.artist || anchorPrimary);
+  const rawSlotOffset = Math.max(0, Number.isFinite(Number(slotOffset)) ? Math.round(Number(slotOffset)) : 0);
   const minNasScore = Number.isFinite(Number(params.minScore))
     ? Number(params.minScore)
     : (Number(process.env.TAKTIS_MIN_NAS_SCORE) || DEFAULT_MIN_NAS_SCORE);
@@ -591,9 +900,15 @@ async function generateMatrixQueue(params) {
     (seedP.year || seedSong.year || 0) > 1950 &&
     (seedP.year || seedSong.year || 0) <= 1992;
   const seedCtx = detectContextTags(seedSong, seedP);
+  const anchorCtx = anchorP === seedP ? seedCtx : detectContextTags(anchorSong, anchorP);
   const seedHasComedy = seedCtx.comedy;
   const seedIsChildren = seedCtx.children;
-  const seedIsHoliday = seedCtx.holiday || Boolean(seedFlags.allowHoliday);
+  const seedIsHoliday = seedCtx.holiday || Boolean(seedFlags.allowHoliday) || seedP.seasonalLock === 'christmas' || anchorP?.seasonalLock === 'christmas';
+  const seedIsChristmas = seedP.seasonalLock === 'christmas' || anchorP?.seasonalLock === 'christmas' || seedIsHoliday;
+  const seedIsEurovision = seedP.contextEcosystem === 'eurovision' || anchorP?.contextEcosystem === 'eurovision';
+  const seedIsArcane = seedP.contextFranchise === 'arcane' || anchorP?.contextFranchise === 'arcane';
+  const sceneLock = SCENE_LOCKS[anchorP?.scene || seedP.scene] || null;
+  const macroAnchorGenre = anchorP?.genres?.[0] || seedP.genres[0] || '';
   const seedYear = seedP.year || seedSong.year || deezerData?.seedYear || 0;
   const seedIsRemastered = REMASTER_RE.test(`${seedSong.title || ''} ${seedSong.album || ''}`);
   const CLASSIC_HERITAGE_GENRES = new Set([
@@ -615,6 +930,7 @@ async function generateMatrixQueue(params) {
   const eraWindowYears = (['pop', 'hiphop', 'electronic', 'rnb', 'latin'].includes(seedPrimaryMacro) || seedP.scene === 'italian')
     ? 14
     : (['jazz', 'blues', 'classical', 'acoustic', 'soundtrack'].includes(seedPrimaryMacro) ? 28 : 18);
+  const isClassicPre2000Seed = effectiveSeedYear > 1950 && effectiveSeedYear < 2000;
   const HYPERPOP_CLUB_SEED_GENRES = new Set([
     'hyperpop', 'electroclash', 'club-pop', 'uk-garage', 'pc-music', 'glitch-pop', 'industrial-pop', 'synth-punk',
   ]);
@@ -645,8 +961,9 @@ async function generateMatrixQueue(params) {
   for (let i = 0; i < mergedRecentHistory.length; i++) {
     historyOrderMap.set(String(mergedRecentHistory[i]), i);
   }
-  const anchorGenre = seedP.genres[0] || '';
+  const anchorGenre = macroAnchorGenre;
   const nasSigSet = new Set();
+  const seedCadencePool = [];
   const nasTitleArtists = new Map(); // canonicalTitleKey -> Set(primaryArtistNorm) for cover-band dedup
 
   for (const t of nasTracks) {
@@ -656,11 +973,19 @@ async function generateMatrixQueue(params) {
     const candTitNorm = candCanonical.canonicalTitleKey || normalizeTitleSig(String(t.title || ''), t.artist || '', getPrimaryArtist, normalizeText);
     const candSig = `${candArt}:${candTitNorm}`;
     const candCanonicalKey = candCanonical.canonicalKey || `${candArt}::${candTitNorm}`;
+    const candDedupTit = normalizeDedupTitle(String(t.title || ''), t.artist || '');
+    const candArtKeyForDedup = normalizeArtistKey(candCanonical.primaryArtist || t.artist || candArt);
+    const candDedupSig = candArt && candDedupTit ? `${candArtKeyForDedup}:${candDedupTit}` : '';
     if (candArt && candTitNorm) {
       nasSigSet.add(candSig);
       nasSigSet.add(candCanonicalKey);
+      if (candDedupSig) nasSigSet.add(candDedupSig);
       if (!nasTitleArtists.has(candTitNorm)) nasTitleArtists.set(candTitNorm, new Set());
       nasTitleArtists.get(candTitNorm).add(candArt);
+      if (candDedupTit) {
+        if (!nasTitleArtists.has(candDedupTit)) nasTitleArtists.set(candDedupTit, new Set());
+        nasTitleArtists.get(candDedupTit).add(candArtKeyForDedup);
+      }
     }
 
     const isInitiallyExcluded = excludeIds.has(t.id);
@@ -674,9 +999,12 @@ async function generateMatrixQueue(params) {
 
     const rawTit = String(t.title || '');
     if (!seedIsInstrumental && VARIANT_JUNK_REGEX.test(rawTit)) continue;
-    // Filter out fitness/workout cover compilations and YouTube re-uploader channels
+    // Anti-interlude/intro/skit filter (duration < 90s or interlude-like title, e.g. Chromatica I)
+    if (isInterludeTrack(t) && String(t.id) !== String(seedSong.id)) continue;
+    // Filter out workout/cover compilations, remix labels and YouTube re-uploader channels
     const rawGenreCheck = String(t.genre || '') + ' ' + (Array.isArray(t.genres) ? t.genres.map((g) => g?.name || '').join(' ') : '');
-    if (/\b(power\s+music\s+workout|workout\s+mix|fitness\s*&\s*workout)\b/i.test(`${t.artist || ''} ${rawTit} ${rawGenreCheck}`)) continue;
+    if (normalizer.isWorkoutCompilationTrack(t.artist || '', rawTit, t.album || '')
+      || /\b(power\s+music\s+workout|workout\s+remix\s+factory|hits\s+of\s+the\s+music|workout\s+mix|fitness\s*&\s*workout)\b/i.test(`${t.artist || ''} ${rawTit} ${rawGenreCheck}`)) continue;
     if (/\b(7clouds|lyrics?\s+channel|grunge87)\b/i.test(String(t.artist || ''))) continue;
     if (/\s-\s.+\((?:official\s*(?:music\s*|lyric\s*)?(?:video|audio)|lyrics?(?:\s*video)?|audio)\)\s*$/i.test(rawTit)) continue;
 
@@ -693,24 +1021,34 @@ async function generateMatrixQueue(params) {
 
     const candP = cataloger.getPassport(t);
     if (!candP) continue;
+    if (isClubHouseBlockedForSeed(seedP, candP)) continue;
 
     const candCtx = detectContextTags(t, candP);
     if (!seedIsChildren && candCtx.children) continue;
     if (seedIsChildren && !candCtx.children) continue;
-    if (!seedIsHoliday && candCtx.holiday) continue;
-    if (seedIsHoliday && !candCtx.holiday) continue;
+    // Absolute bidirectional seasonalLock veto: christmas tracks cannot leave or enter another context.
+    const candIsChristmas = candP.seasonalLock === 'christmas' || candCtx.christmas || candCtx.holiday;
+    if (seedIsChristmas !== candIsChristmas) continue;
     if (!seedHasComedy && candCtx.comedy) continue;
     if (!seedCtx.halloween && candCtx.halloween) continue;
     if (seedCtx.soundtrack && !candCtx.soundtrack && !candP.genres.some((g) => ['ambient', 'post-rock', 'symphonic-metal'].includes(g))) continue;
     if (seedP.energy !== null && seedP.energy > 0.62 && SPOKEN_OUTRO_REGEX.test(rawTit)) continue;
 
-    // Universal Macro-Family Veto: NO track (not even same artist!) may cross an incompatible macro-family boundary
+    // Universal Macro-Family Veto: NO track (not even same artist!) may cross an incompatible macro-family boundary.
+    // Fail-closed when candidate primaryMacro is missing/fallback or raw metadata disagrees.
     const sameContextualTheme = (seedIsHoliday && candCtx.holiday) || (seedIsChildren && candCtx.children) || (seedHasComedy && candCtx.comedy);
-    if (!sameContextualTheme && seedP.genres[0] && candP.genres[0] && matrix.isMacroVetoed(seedP.genres[0], candP.genres[0])) {
+    const macroVetoed = !sameContextualTheme && isMacroVetoedStrict(seedP, anchorP, candP, t);
+    if (macroVetoed) {
       continue;
     }
-    // Strict regional scene isolation (e.g. italian/latin/french/kpop/jpop seeds stay within their scene)
-    if (!sameContextualTheme && seedP.scene && seedP.scene !== 'global' && (candP.scene || 'global') !== seedP.scene) {
+    // Scene/language locks: Italian is closed in both directions; other closed scenes never cross.
+    const candScene = candP.scene || 'global';
+    const seedScene = anchorP?.scene || seedP.scene;
+    const isSceneMismatch = Boolean(seedScene && seedScene !== 'global' && candScene !== seedScene);
+    if (!sameContextualTheme && isSceneOrLanguageVetoStrict(seedP, anchorP, candP, t)) {
+      continue;
+    }
+    if (!sameContextualTheme && isSceneMismatch && !(sceneLock && sceneLock.key === 'es-latin') && seedScene !== 'french') {
       continue;
     }
 
@@ -750,6 +1088,8 @@ async function generateMatrixQueue(params) {
       sig: candSig,
       canonicalKey: candCanonicalKey,
       canonicalTitleKey: candTitNorm,
+      dedupTitleKey: candDedupTit,
+      dedupSig: candDedupSig,
       isSameArtist,
       isDirectFeat,
       hasExactTrack,
@@ -763,6 +1103,9 @@ async function generateMatrixQueue(params) {
       dossierSignal: 0,
       year: candYearEff,
       rawYear: candP.year || t.year || 0,
+      sceneMismatch: isSceneMismatch,
+      isOutsideEurovision: Boolean(seedIsEurovision && candP.contextEcosystem !== 'eurovision' && !candCtx.eurovision),
+      isArcaneFranchise: Boolean(candP.contextFranchise === 'arcane' || candCtx.arcane),
     };
     item.dossierSignal = computeDossierTieBreaker(activeUserProfile, maturity, item);
 
@@ -771,6 +1114,9 @@ async function generateMatrixQueue(params) {
     item.hopFromAnchor = hopFromAnchor;
     // Strict 2-hop drift anchor relative to the original seed's primary genre (NO Hop=3 bleed!)
     const withinAreaDrift = hopFromAnchor <= driftLimitHops;
+    if (withinAreaDrift && (candArtKey === anchorArtKey || candArt === anchorPrimary)) {
+      seedCadencePool.push(item);
+    }
 
     if (isInitiallyExcluded) {
       const recycleSceneOk =
@@ -799,6 +1145,20 @@ async function generateMatrixQueue(params) {
 
     if (!passesGate) continue;
 
+    // NAS quality floor: block low-affinity/foreign-genre filler before it can enter the candidate pool.
+    const candSceneQuality = String(candP.scene || 'global').toLowerCase();
+    if (seedP.scene === 'latin' && candSceneQuality !== 'latin' && !sameContextualTheme) continue;
+    if (
+      isClassicPre2000Seed &&
+      !item.isSameArtist &&
+      !sameContextualTheme &&
+      item.year > 1950 &&
+      Math.abs(item.year - effectiveSeedYear) > eraWindowYears + 8
+    ) {
+      continue;
+    }
+    if (item.hopFromAnchor >= 2 && seedMatch.score < 0.62 && !sameContextualTheme && !hasExactTrack) continue;
+
     candidatePool.push(item);
     candidatePoolById.set(String(t.id), item);
   }
@@ -811,6 +1171,7 @@ async function generateMatrixQueue(params) {
         lastFmData,
         nasSigSet,
         seedP,
+        anchorP,
         seedPrimary,
         seedTitNorm,
         seedIsInstrumental,
@@ -818,6 +1179,7 @@ async function generateMatrixQueue(params) {
         seedIsChildren,
         seedIsHoliday,
         seedFlags,
+        seedTitleAllowsRemix: normalizer.seedTitleIsRemix(seedSong.title || ''),
         clientUser,
         cataloger,
         getNegativePenalty,
@@ -828,15 +1190,50 @@ async function generateMatrixQueue(params) {
       })
     : [];
 
+  // A brand-new autoplay queue may fetch through the early-prefetch guard when the
+  // genre/scene-compatible cache is sparse. Hourly/daily caps remain authoritative.
+  const isInitialAutoplay = !isReplenish && !discoveryContext?.isReplenish && rawSlotOffset === 0;
+  const initialCacheMatches = isInitialAutoplay && discoveryCache && typeof discoveryCache.findByGenres === 'function'
+    ? discoveryCache.findByGenres(seedP.genres || [], excludeIds, 3, {
+        scene: seedP.scene || 'global',
+        minScore: 0.60,
+        seedFamily: matrix.getGenreMacro(seedP.genres?.[0] || ''),
+        seedEnergy: typeof seedP.energy === 'number' ? seedP.energy : seedP.coords?.[1],
+        seedYear,
+      }).length
+    : 0;
+  const cacheSparse = isInitialAutoplay && initialCacheMatches < 3;
+  // The resolver performs a second guard check; share the initial-queue exemption with it.
+  discoveryContext.isInitialAutoplay = isInitialAutoplay;
+  discoveryContext.cacheSparse = cacheSparse;
+  const guardVerdict = discoveryGuard
+    ? discoveryGuard.evaluatePermission(clientUser, {
+        enableDiscovery: effectiveEnableDiscovery,
+        connectorConfigured: discoveryContext?.connectorConfigured !== undefined
+          ? Boolean(discoveryContext.connectorConfigured)
+          : Boolean(typeof resolveDeezerDiscoveryTrack === 'function' || discoveryPoolCheck()),
+        isSkip: Boolean(discoveryContext?.isSkip),
+        isPrefetch: Boolean(discoveryContext?.isPrefetch),
+        isReplenish: Boolean(isReplenish || discoveryContext?.isReplenish),
+        isInitialAutoplay,
+        cacheSparse,
+        playbackProgress: typeof discoveryContext?.playbackProgress === 'number' ? discoveryContext.playbackProgress : null,
+      })
+    : null;
+  const externalDiscoveryAllowed = effectiveEnableDiscovery && (!guardVerdict || guardVerdict.allowed);
+
   // 3. Elastic Matrix-Walk Assembly (Universal & Spotify-Calibrated)
   const finalQueue = [];
   const usedIds = new Set(excludeIds);
   const usedSigs = new Set();
   const usedCanonicalKeys = new Set();
   const usedCanonicalTitleSlots = new Map();
+  const seedDedupTit = normalizeDedupTitle(seedSong.title || '', seedSong.artist || '');
   if (seedPrimary && seedTitNorm) usedSigs.add(`${seedPrimary}:${seedTitNorm}`);
+  if (seedArtKey && seedDedupTit) usedSigs.add(`${seedArtKey}:${seedDedupTit}`);
   if (seedCanonicalKey) usedCanonicalKeys.add(seedCanonicalKey);
   if (seedTitNorm) usedCanonicalTitleSlots.set(seedTitNorm, 0);
+  if (seedDedupTit) usedCanonicalTitleSlots.set(seedDedupTit, 0);
 
   const lastPlayedAtSlot = new Map([[seedArtKey, 0]]);
   const artistUsage = new Map();
@@ -849,6 +1246,13 @@ async function generateMatrixQueue(params) {
     if (item.isSameArtist) return Math.min(4, Math.max(2, Math.floor(count / 8)));
     if (item.affMatch >= 0.45 || item.coocWeight >= 0.35) return Math.min(3, Math.max(2, Math.floor(count / 10)));
     return Math.min(2, Math.max(1, Math.floor(count / 15)));
+  };
+  const getDiscoveryArtistLimit = (artKey, currentSlot) =>
+    maxPerArtist({ isSameArtist: artKey === seedArtKey, affMatch: 0, coocWeight: 0 }, currentSlot);
+  const isSeedCadenceSlotAt = (slot) => {
+    const abs = slot + rawSlotOffset;
+    const offset = seedIsEurovision ? SEED_CADENCE_OFFSET_EUROVISION : 1;
+    return abs >= offset && ((abs - offset) % SEED_CADENCE_PERIOD === 0);
   };
 
   let prevPassport = seedP;
@@ -869,6 +1273,7 @@ async function generateMatrixQueue(params) {
 
   let nasTrackCounter = 0;
   let consecutiveDiscoveryCounter = 0;
+  let deferredDiscoverySlots = 0;
   let loopIterations = 0;
 
   // Adaptive NAS : Discovery Ratio & Budget based on UNIQUE STRONG NAS ARTISTS for THIS seed's primary genre / graph (scene & era aware!)
@@ -887,44 +1292,72 @@ async function generateMatrixQueue(params) {
     if (seedYear > 1950 && cYear > 1950 && Math.abs(seedYear - cYear) > 25) return false;
     return true;
   };
-  // Deterministic Uniform NAS : Discovery Cadence based on coherent Tier A + Tier B NAS candidates:
-  //   >= 18 coherent NAS tracks -> 3:1
-  //   7..17 coherent NAS tracks -> 2:1
-  //   <= 6 coherent NAS tracks  -> 1:1
-  // Never stacked in blocks (max 1 Discovery in a row while NAS candidates exist).
-  const coherentNasCandidates = candidatePool.filter(
-    (c) => isSceneAndEraCompatible(c.passport) && c.seedMatch.score >= 0.44
-  );
-  const coherentNasCount = coherentNasCandidates.length;
-  const strongNasArtists = new Set(coherentNasCandidates.map((c) => c.artKey));
-  const strongNasCount = strongNasArtists.size;
+  // Deterministic NAS : Discovery Cadence based ONLY on strong NAS matches not yet played in this session:
+  //   same seed artist OR exact specific G1 match (hop === 0, non-umbrella) OR 4-genre + acoustic >= 0.65
+  //   >= 12 strong NAS matches -> 2:1 (Discovery at #3,#6,#9,#12,#15...)
+  //   4..11 strong NAS matches -> 1:1
+  //   2..3 strong NAS matches  -> 1:2
+  //   0..1 strong NAS matches  -> 1:3
+  const anchorG1 = anchorP?.genres?.[0] || seedP.genres?.[0] || '';
+  const strongNasMatches = candidatePool.filter((c) => {
+    if (!c || !c.passport) return false;
+    if (c.song && excludeIds.has(c.song.id)) return false;
+    if (!isSceneAndEraCompatible(c.passport)) return false;
+    // Candidate pool already passed fail-closed macro/scene/language vetoes at build time.
+    if (c.isSameArtist || c.artKey === seedArtKey || c.artist === seedPrimary) return true;
+    const candG1 = c.passport.genres?.[0] || '';
+    if (c.hopFromAnchor === 0 && candG1 && candG1 === anchorG1 && !UMBRELLA_G1_CADENCE.has(candG1)) return true;
+    if (c.seedMatch?.score >= 0.65 && computeCandidateAcousticSimilarity(seedP, c.passport) >= 0.65) return true;
+    return false;
+  });
+  const strongNasCount = strongNasMatches.length;
+  const strongNasArtists = new Set(strongNasMatches.map((c) => c.artKey));
   const isProtectedTheme = seedIsHoliday || seedIsChildren || seedHasComedy || seedCtx.soundtrack || seedCtx.halloween;
-  const isUltraNicheOnNas = coherentNasCount <= 6 || (isProtectedTheme && coherentNasCount < 8);
-  const isNicheOnNas = coherentNasCount > 6 && coherentNasCount <= 17;
-  const isModerateOnNas = false;
+  const isUltraNicheOnNas = strongNasCount <= 1;
+  const isNicheOnNas = strongNasCount >= 2 && strongNasCount <= 11;
+  const isSmallAffineNasPool = strongNasCount <= SMALL_AFFINE_NAS_THRESHOLD;
+  const effectiveNasFloor = isSmallAffineNasPool
+    ? Math.max(minNasScore, NAS_QUALITY_FLOOR)
+    : minNasScore;
+  const dynamicTierBFloor = isSmallAffineNasPool
+    ? effectiveNasFloor
+    : Math.min(effectiveNasFloor, DEFAULT_TIER_B_FLOOR);
+  let cadenceNasPerDisc = 999;
+  let cadenceMaxConsecutive = 0;
+  let discoveryOnly = false;
+  if (effectiveEnableDiscovery) {
+    if (strongNasCount >= 12) {
+      cadenceNasPerDisc = 2; cadenceMaxConsecutive = 1;
+    } else if (strongNasCount >= 4) {
+      cadenceNasPerDisc = 1; cadenceMaxConsecutive = 1;
+    } else if (strongNasCount >= 2) {
+      cadenceNasPerDisc = 1; cadenceMaxConsecutive = 2;
+    } else {
+      cadenceNasPerDisc = 1; cadenceMaxConsecutive = 3;
+      discoveryOnly = false;
+    }
+  }
+  const cadenceCycleLen = cadenceNasPerDisc + cadenceMaxConsecutive;
   const effectiveDiscoveryRatio = !effectiveEnableDiscovery
     ? 999
-    : isUltraNicheOnNas
-      ? 1
-      : isNicheOnNas
-        ? 2
-        : Math.min(3, discoveryRatio);
+    : Math.round((cadenceNasPerDisc / Math.max(1, cadenceMaxConsecutive)) * 100) / 100;
   console.log(
-    `[Matrix3D] Seed="${seedSong.artist} - ${seedSong.title}" genres=[${seedP.genres.join(',')}] coherentNas=${coherentNasCount} (artists=${strongNasCount}) -> cadence=${effectiveDiscoveryRatio === 999 ? 'NAS-ONLY' : `${effectiveDiscoveryRatio}:1`} discPool=${discoveryPool.length} maturity=${maturity.toFixed(2)}`
+    `[Matrix3D] Seed="${seedSong.artist} - ${seedSong.title}" genres=[${seedP.genres.join(',')}] strongNas=${strongNasCount} (artists=${strongNasArtists.size}) -> cadence=${effectiveEnableDiscovery ? `${cadenceNasPerDisc}:${cadenceMaxConsecutive}${discoveryOnly ? ' (Discovery-only)' : ''}` : 'NAS-ONLY'} discPool=${discoveryPool.length} maturity=${maturity.toFixed(2)}`
   );
 
-  const targetConsecutiveDiscoveries = 1;
+  const targetConsecutiveDiscoveries = cadenceMaxConsecutive;
   const maxDiscPerArtist = 1;
   const maxExternalCaps = guardVerdict
     ? (guardVerdict.allowed ? guardVerdict.maxNewDiscoveries : 0)
     : count;
+  const discoveryShare = discoveryOnly ? 1 : (cadenceCycleLen > 0 ? cadenceMaxConsecutive / cadenceCycleLen : 0);
   const maxDiscoverySlots = !effectiveEnableDiscovery
     ? 0
-    : isUltraNicheOnNas
-      ? Math.min(Math.ceil(count * 0.50), Math.max(6, maxExternalCaps))
-      : isNicheOnNas
-        ? Math.min(Math.ceil(count / 3), Math.max(4, maxExternalCaps))
-        : Math.min(Math.ceil(count / 4), Math.max(3, maxExternalCaps));
+    : (isSmallAffineNasPool
+      ? count
+      : Math.min(count, Math.max(1, Math.ceil(count * discoveryShare) + 1)));
+  let arcanePicked = 0;
+  const maxArcanePicks = Math.max(1, Math.ceil(count * ARCANE_MAX_RATIO));
   let discoverySlotsPicked = 0;
   let externalDiscoveriesPlanned = 0;
   const discoveryHttpBudget = { remaining: externalDiscoveryAllowed ? Math.min(4, maxExternalCaps) : 0 }; // used only for legacy fallback if discPool is empty
@@ -951,9 +1384,10 @@ async function generateMatrixQueue(params) {
       const list = nasByGenre.get(nId) || [];
       for (const item of list) {
         if (seenIds.has(item.song.id) || !isUnusedItem(item)) continue;
+        if (isMacroVetoedStrict(seedP, anchorP, item.passport, item.song)) continue;
+        if (isSceneOrLanguageVetoStrict(seedP, anchorP, item.passport, item.song)) continue;
         if (relaxEra) {
           const cScene = String(item.passport?.scene || 'global').toLowerCase();
-          if (seedP.scene === 'italian' && cScene !== 'italian') continue;
           if (seedP.scene === 'latin' && cScene !== 'latin') continue;
           if (seedP.scene === 'french' && cScene !== 'french') continue;
         } else if (!isSceneAndEraCompatible(item.passport)) {
@@ -990,6 +1424,12 @@ async function generateMatrixQueue(params) {
     return { cursorCoords, cursorGenres };
   };
 
+  const eurovisionCandidateCount = candidatePool.filter((c) => c.passport?.contextEcosystem === 'eurovision' || c.ctx?.eurovision).length;
+  const allowEurovisionRelax = seedIsEurovision && eurovisionCandidateCount < Math.max(1, Math.ceil(count * EUROVISION_LOCK_MIN));
+  const anchorScene = anchorP?.scene || seedP.scene;
+  const sceneMatchedCount = candidatePool.filter((c) => (c.passport?.scene || 'global') === anchorScene).length;
+  const allowSceneRelax = Boolean(sceneLock && sceneLock.min < 1 && sceneMatchedCount < Math.max(1, Math.ceil(count * sceneLock.min)));
+
   const scoreCandidatesForSlot = (currentSlot, minPeerDelta, qualityFloor = minNasScore, targetPoolOverride = null, targetNodeGenres = null) => {
     const effectiveFloor = Number.isFinite(Number(qualityFloor)) ? Number(qualityFloor) : minNasScore;
     const { cursorCoords, cursorGenres } = getCursorForSlot(currentSlot);
@@ -997,6 +1437,77 @@ async function generateMatrixQueue(params) {
     const activeCoords = (Array.isArray(targetNodeGenres) && targetNodeGenres.length > 0 && matrix.GENRE_NODES[targetNodeGenres[0]]?.coords)
       ? matrix.GENRE_NODES[targetNodeGenres[0]].coords
       : cursorCoords;
+    // Fast cursor match: identical math to matrix.computeFourGenreMatch, with the
+    // seed-side genre list resolved once per slot (hot loop optimization).
+    const FAST_W = matrix.SLOT_WEIGHTS || [0.55, 0.20, 0.15, 0.10];
+    const sListFast = [];
+    if (Array.isArray(activeGenres)) {
+      for (const g of activeGenres) {
+        if (matrix.GENRE_NODES[g]) {
+          sListFast.push(g);
+          if (sListFast.length >= 4) break;
+        }
+      }
+    }
+    const sG1MacroFast = sListFast[0] ? matrix.getGenreMacro(sListFast[0]) : null;
+    const genreTupleCache = new Map();
+    const fastCursorMatch = (candGenres, candCoords) => {
+      const cList = [];
+      if (Array.isArray(candGenres)) {
+        for (const g of candGenres) {
+          if (matrix.GENRE_NODES[g]) {
+            cList.push(g);
+            if (cList.length >= 4) break;
+          }
+        }
+      }
+      if (sListFast.length === 0 || cList.length === 0) {
+        return matrix.computeFourGenreMatch(activeGenres, candGenres, activeCoords, candCoords);
+      }
+      // Cache graph-only part per candidate genre tuple (many tracks share the same 4 genres).
+      const tupleKey = cList.join('|');
+      let base = genreTupleCache.get(tupleKey);
+      if (base === undefined) {
+        let fwdSum = 0;
+        let fwdW = 0;
+        for (let i = 0; i < sListFast.length; i++) {
+          const sg = sListFast[i];
+          let bestP = 0;
+          for (let j = 0; j < cList.length; j++) {
+            const p = matrix.getGenreProximity(sg, cList[j]);
+            const slotFactor = (i === 0 && j === 0) ? 1.0 : (j <= 1 ? 0.97 : 0.92);
+            const pv = p * slotFactor;
+            if (pv > bestP) bestP = pv;
+          }
+          const w = FAST_W[i] || 0.10;
+          fwdSum += bestP * w;
+          fwdW += w;
+        }
+        let bwdSum = 0;
+        let bwdW = 0;
+        for (let j = 0; j < cList.length; j++) {
+          const cg = cList[j];
+          let bestP = 0;
+          for (let i = 0; i < sListFast.length; i++) {
+            const p = matrix.getGenreProximity(cg, sListFast[i]);
+            if (p > bestP) bestP = p;
+          }
+          const w = FAST_W[j] || 0.10;
+          bwdSum += bestP * w;
+          bwdW += w;
+        }
+        const graphSim = 0.62 * (fwdSum / Math.max(fwdW, 1e-6)) + 0.38 * (bwdSum / Math.max(bwdW, 1e-6));
+        const g1MacroCompat = sG1MacroFast && cList[0]
+          ? matrix.getMacroCompatibility(sG1MacroFast, matrix.getGenreMacro(cList[0]))
+          : 1.0;
+        base = { graphSim, g1MacroCompat };
+        genreTupleCache.set(tupleKey, base);
+      }
+      const coordSim = (activeCoords && candCoords) ? matrix.compute3DCoordSimilarity(activeCoords, candCoords) : base.graphSim;
+      let score = Math.min(1.0, base.graphSim * 0.76 + coordSim * 0.24);
+      if (base.g1MacroCompat <= matrix.MACRO_VETO_THRESHOLD) score = Math.min(score, base.g1MacroCompat);
+      return { score, coordSim };
+    };
     const seedPlaysSoFar = artistUsage.get(seedArtKey) || 0;
     const viable = [];
 
@@ -1014,14 +1525,46 @@ async function generateMatrixQueue(params) {
       }
     }
 
+    // Slot-level invariants (hoisted out of the candidate loop)
+    const prevVec = prevPassport.audioVector || {
+      energy: typeof prevPassport.energy === 'number' ? prevPassport.energy : 0.5,
+      valence: typeof prevPassport.valence === 'number' ? prevPassport.valence : 0.5,
+      danceability: typeof prevPassport.danceability === 'number' ? prevPassport.danceability : 0.5,
+      acousticness: typeof prevPassport.acousticness === 'number' ? prevPassport.acousticness : 0.5,
+      electronicity: typeof prevPassport.electronicity === 'number' ? prevPassport.electronicity : 0.5,
+      bpm: prevPassport.bpm || 110,
+    };
+    const prevEnergyEff = prevVec.energy;
+    const prevValenceEff = Number.isFinite(prevVec.valence) ? prevVec.valence : (prevPassport.valence ?? 0.5);
+    const prevDanceEff = Number.isFinite(prevVec.danceability) ? prevVec.danceability : (prevPassport.danceability ?? (1 - (prevVec.electronicity ?? 0.5)));
+    const prevAcousticEff = Number.isFinite(prevVec.acousticness) ? prevVec.acousticness : (prevPassport.acousticness ?? (1 - (prevVec.electronicity ?? 0.5)));
+    const prevEmbedding2d = prevPassport.embedding2d;
+    const isDriftedOrBridge = Boolean(targetNodeGenres) || (currentGenreNode && currentGenreNode !== anchorGenre);
+    const cursorWeight = isDriftedOrBridge ? 0.72 : isExplorer ? 0.70 : (currentSlot <= 3 ? 0.45 : 0.58);
+    const seedWeight = 1 - cursorWeight;
+    const seedEnergy = typeof seedP.energy === 'number' ? seedP.energy : (Array.isArray(seedP.coords) ? seedP.coords[1] : 0.5);
+    const seedIsUptempo =
+      (typeof seedP.energy === 'number' && seedP.energy >= 0.72) ||
+      (typeof seedP.bpm === 'number' && seedP.bpm >= 115) ||
+      (seedP.genres || []).slice(0, 2).some((g) => ['hyperpop', 'electroclash', 'club-pop', 'uk-garage', 'pc-music', 'glitch-pop', 'industrial-pop', 'synth-punk'].includes(g));
+    const seedAllowsSoftTitle = /\b(stripped|acoustic|unplugged|ballad|piano)\b/i.test(seedSong.title || '');
+    const seedTitleText = `${seedSong.title || ''} ${seedSong.album || ''}`;
+    const coverOstRe = /(\(\s*cover\s*\)|\[\s*cover\s*\]|\bfrom\s+the\s+(?:netflix|amazon|hbo|disney|tv|original)\s+(?:series|film|movie)\b)/i;
+
     for (const item of poolToScore) {
       if (usedIds.has(item.song.id)) continue;
       if (usedSigs.has(item.sig)) continue;
+      if (item.dedupSig && usedSigs.has(item.dedupSig)) continue;
       if (item.canonicalKey && usedCanonicalKeys.has(item.canonicalKey)) continue;
       if (item.canonicalTitleKey) {
         const lastTitleSlot = usedCanonicalTitleSlots.get(item.canonicalTitleKey);
         if (lastTitleSlot !== undefined && (currentSlot - lastTitleSlot) < 12) continue;
       }
+      if (item.dedupTitleKey && item.dedupTitleKey !== item.canonicalTitleKey) {
+        const lastDedupSlot = usedCanonicalTitleSlots.get(item.dedupTitleKey);
+        if (lastDedupSlot !== undefined && (currentSlot - lastDedupSlot) < 12) continue;
+      }
+      if ((item.artKey === seedArtKey || item.isSameArtist) && !isSeedCadenceSlotAt(currentSlot)) continue;
       if ((artistUsage.get(item.artKey) || 0) >= maxPerArtist(item, currentSlot)) continue;
 
       const lastSlot = lastPlayedAtSlot.get(item.artKey);
@@ -1031,44 +1574,39 @@ async function generateMatrixQueue(params) {
 
       const candP = item.passport;
 
-      // Universal Macro-Family Veto Check against BOTH seed and current cursor
-      const sameContextualTheme = (seedIsHoliday && item.ctx?.holiday) || (seedIsChildren && item.ctx?.children) || (seedHasComedy && item.ctx?.comedy);
-      if (!sameContextualTheme && seedP.genres[0] && candP.genres[0] && matrix.isMacroVetoed(seedP.genres[0], candP.genres[0])) {
-        continue;
-      }
+      // Contextual locks: eurovision ecosystem + seasonalLock never violated; scene locks use calibrated floors.
+      if (seedIsEurovision && item.isOutsideEurovision && !allowEurovisionRelax) continue;
+      if (sceneLock && item.sceneMismatch && !allowSceneRelax) continue;
+      const candIsChristmasScore = candP.seasonalLock === 'christmas' || item.ctx?.christmas || item.ctx?.holiday;
+      if (seedIsChristmas !== candIsChristmasScore) continue;
+
+      // Macro-family and language-scene checks were already enforced fail-closed when building the candidate/recycle pools.
 
       // 1. 3D Matrix 4-Genre Similarity (Track N smooth vs Track N-1, anchored <= 2 hops to original seed)
-      const cursorMatch = matrix.computeFourGenreMatch(activeGenres, candP.genres, activeCoords, candP.coords);
-      const isDriftedOrBridge = Boolean(targetNodeGenres) || (currentGenreNode && currentGenreNode !== anchorGenre);
-      const matrixScore = isDriftedOrBridge
-        ? (0.72 * cursorMatch.score + 0.28 * item.seedMatch.score)
-        : isExplorer
-          ? (0.70 * cursorMatch.score + 0.30 * item.seedMatch.score)
-          : (currentSlot <= 3 ? (0.45 * cursorMatch.score + 0.55 * item.seedMatch.score) : (0.58 * cursorMatch.score + 0.42 * item.seedMatch.score));
+      const cursorMatch = fastCursorMatch(candP.genres, candP.coords);
+      const matrixScore = cursorWeight * cursorMatch.score + seedWeight * item.seedMatch.score;
 
       // 2. Continuous Audio/Mood Sonic Vector (Energy + Valence + Electronicity + BPM, never null)
-      const prevVec = prevPassport.audioVector || {
-        energy: typeof prevPassport.energy === 'number' ? prevPassport.energy : 0.5,
-        valence: typeof prevPassport.valence === 'number' ? prevPassport.valence : 0.5,
-        electronicity: typeof prevPassport.electronicity === 'number' ? prevPassport.electronicity : 0.5,
-        bpm: prevPassport.bpm || 110,
-      };
       const candVec = candP.audioVector || {
         energy: typeof candP.energy === 'number' ? candP.energy : 0.5,
         valence: typeof candP.valence === 'number' ? candP.valence : 0.5,
+        danceability: typeof candP.danceability === 'number' ? candP.danceability : 0.5,
+        acousticness: typeof candP.acousticness === 'number' ? candP.acousticness : 0.5,
         electronicity: typeof candP.electronicity === 'number' ? candP.electronicity : 0.5,
         bpm: candP.bpm || 110,
       };
-      const prevEnergyEff = prevVec.energy;
       const candEnergyEff = candVec.energy;
+      const candValenceEff = Number.isFinite(candVec.valence) ? candVec.valence : (candP.valence ?? 0.5);
+      const candDanceEff = Number.isFinite(candVec.danceability) ? candVec.danceability : (candP.danceability ?? (1 - (candVec.electronicity ?? 0.5)));
+      const candAcousticEff = Number.isFinite(candVec.acousticness) ? candVec.acousticness : (candP.acousticness ?? (1 - (candVec.electronicity ?? 0.5)));
       const eSmooth = Math.max(0.05, 1.0 - Math.abs(prevVec.energy - candVec.energy) * 1.35);
       const vSmooth = Math.max(0.10, 1.0 - Math.abs(prevVec.valence - candVec.valence) * 1.15);
       const xSmooth = Math.max(0.05, 1.0 - Math.abs(prevVec.electronicity - candVec.electronicity) * 1.25);
-      const bpmDiff = octaveBpmDiff(prevVec.bpm, candVec.bpm);
+      const bpmDiff = octaveBpmDiff(prevVec.bpm, candVec.bpm, prevPassport, candP);
       const bpmSmooth = bpmDiff !== null ? Math.max(0.10, Math.exp(-bpmDiff / 22)) : 0.78;
       const transitionSmooth = eSmooth * 0.34 + vSmooth * 0.20 + xSmooth * 0.22 + bpmSmooth * 0.24;
 
-      const step2dSim = compute2DMapSim(prevPassport.embedding2d, candP.embedding2d);
+      const step2dSim = compute2DMapSim(prevEmbedding2d, candP.embedding2d);
       const effectiveAcousticSeed = isDriftedOrBridge
         ? Math.max(item.realAcousticSeed, cursorMatch.coordSim * 0.85)
         : item.realAcousticSeed;
@@ -1109,10 +1647,9 @@ async function generateMatrixQueue(params) {
         if (candP.scene === 'italian') sceneFactor = 1.0;
         else if (item.hasExactTrack || item.coocWeight >= 0.35) sceneFactor = 0.72;
         else sceneFactor = 0.18;
-      } else if (seedP.scene === 'latin') {
+      } else if (seedP.scene === 'latin' || anchorScene === 'latin') {
         if (candP.scene === 'latin') sceneFactor = 1.0;
-        else if (item.hasExactTrack || item.coocWeight >= 0.35) sceneFactor = 0.70;
-        else sceneFactor = 0.18;
+        else sceneFactor = sceneLock?.floor || 0.74;
       } else if (seedP.scene === 'global') {
         if (candP.scene === 'global') sceneFactor = 1.0;
         else if (item.hasExactTrack || item.coocWeight >= 0.35 || (matrixScore >= 0.72 && acousticScore >= 0.72)) sceneFactor = 0.70;
@@ -1125,7 +1662,9 @@ async function generateMatrixQueue(params) {
       if (effectiveSeedYear > 1950 && item.year > 1950) {
         eraFactor = Math.exp(-Math.abs(effectiveSeedYear - item.year) / Math.max(12, eraWindowYears));
       }
-      const sceneEraScore = sceneFactor * 0.55 + eraFactor * 0.45;
+      const sceneEraScore = isClassicPre2000Seed
+        ? sceneFactor * CLASSIC_ERA_SCENE_WEIGHT + eraFactor * CLASSIC_ERA_WEIGHT
+        : sceneFactor * 0.55 + eraFactor * 0.45;
 
       // Universal Multiplicative Formula: GenreMesh^0.45 * AudioSonic^0.35 * EraScene^0.20
       const audioDimension = Math.max(0.001, Math.min(1.0, acousticScore));
@@ -1142,7 +1681,6 @@ async function generateMatrixQueue(params) {
       }
 
       // Per-song energy & rhythm continuity (applied equally to ALL tracks — NO same-artist free pass!)
-      const seedEnergy = typeof seedP.energy === 'number' ? seedP.energy : (Array.isArray(seedP.coords) ? seedP.coords[1] : 0.5);
       const energyGap = Math.abs(seedEnergy - candEnergyEff);
       // Stricter Hop=2 AudioSonic brake for heavy/rock edges entering chill/psychedelic/acoustic seeds
       if (item.hopFromAnchor >= 2) {
@@ -1155,7 +1693,7 @@ async function generateMatrixQueue(params) {
         score -= 0.22;
       }
       if (
-        !/\b(stripped|acoustic|unplugged|ballad|piano)\b/i.test(seedSong.title || '') &&
+        !seedAllowsSoftTitle &&
         seedEnergy >= 0.72 &&
         /\b(stripped|acoustic|unplugged|piano\s+version|ballad)\b/i.test(item.song.title || '')
       ) {
@@ -1163,9 +1701,7 @@ async function generateMatrixQueue(params) {
       }
 
       // Penalize unsolicited (Cover) / OST tracks when seed is a normal studio track
-      const seedTitleText = `${seedSong.title || ''} ${seedSong.album || ''}`;
       const candTitleText = `${item.song.title || ''} ${item.song.album || ''}`;
-      const coverOstRe = /(\(\s*cover\s*\)|\[\s*cover\s*\]|\bfrom\s+the\s+(?:netflix|amazon|hbo|disney|tv|original)\s+(?:series|film|movie)\b)/i;
       if (!coverOstRe.test(seedTitleText) && coverOstRe.test(candTitleText)) {
         score -= 0.28;
       }
@@ -1196,14 +1732,35 @@ async function generateMatrixQueue(params) {
       if (seedCtx.soundtrack && item.ctx?.soundtrack) {
         score += 0.16;
       }
+      if (seedIsEurovision && !item.isOutsideEurovision) {
+        score += 0.20;
+      }
 
       if (isDeepVault && (item.song.playCount || 0) < 2 && item.seedMatch.score >= 0.62) {
         score += 0.14;
       }
 
+      // Universal step-by-step acoustic continuity (Spotify-calibrated soft/hard deltas)
       if (prevEnergyEff !== null && candEnergyEff !== null) {
-        const jump = Math.abs(prevEnergyEff - candEnergyEff);
-        if (jump > 0.34) score -= (jump - 0.34) * 0.55;
+        const eJump = Math.abs(prevEnergyEff - candEnergyEff);
+        if (eJump > ACOUSTIC_DELTAS.energySoft) {
+          score -= ACOUSTIC_DELTAS.softPenalty * (eJump - ACOUSTIC_DELTAS.energySoft);
+        }
+        if (eJump > ACOUSTIC_DELTAS.energyHard) {
+          score -= (eJump - ACOUSTIC_DELTAS.energyHard) * ACOUSTIC_DELTAS.energyHardSlope;
+        }
+        const vJump = Math.abs(prevValenceEff - candValenceEff);
+        if (vJump > ACOUSTIC_DELTAS.valenceSoft) {
+          score -= ACOUSTIC_DELTAS.softPenalty * (vJump - ACOUSTIC_DELTAS.valenceSoft);
+        }
+        const dJump = Math.abs(prevDanceEff - candDanceEff);
+        if (dJump > ACOUSTIC_DELTAS.danceabilitySoft) {
+          score -= ACOUSTIC_DELTAS.softPenalty * (dJump - ACOUSTIC_DELTAS.danceabilitySoft);
+        }
+        const aJump = Math.abs(prevAcousticEff - candAcousticEff);
+        if (aJump > ACOUSTIC_DELTAS.acousticnessSoft) {
+          score -= ACOUSTIC_DELTAS.softPenalty * (aJump - ACOUSTIC_DELTAS.acousticnessSoft);
+        }
       }
 
       const pairPen = getNegativePenalty(`${seedPrimary}:${item.artist}`, clientUser);
@@ -1250,6 +1807,8 @@ async function generateMatrixQueue(params) {
     const HARD_ROCK_METAL_SET = new Set(['metal', 'punk']);
     const POP_SOFT_SET = new Set(['pop', 'electronic', 'hiphop', 'rnb', 'latin', 'jazz', 'classical']);
     for (const h of hits) {
+      if (normalizer.isWorkoutCompilationTrack(h.artist || '', h.title || '', h.album || '')) continue;
+      if (!normalizer.seedTitleIsRemix(seedSong.title || '') && normalizer.hasClubRemixMarker(h.title || '')) continue;
       if (!seedAllowsCoverOrOst && (CACHE_COVER_OST_RE.test(`${h.title || ''} ${h.album || ''}`) || COVER_BAND_ARTIST_RE.test(h.artist || ''))) continue;
       if (isSeasonalOrJunkTrack(h, { ...seedFlags, allowHoliday: seedIsHoliday })) continue;
       if (seedP.genres[0] === 'cantautorato' || (seedP.genres[0] === 'singer-songwriter' && effectiveSeedYear <= 1995)) {
@@ -1268,12 +1827,21 @@ async function generateMatrixQueue(params) {
       const hSig = `${hArt}:${hTit}`;
       if (usedSigs.has(hSig) || nasSigSet.has(hSig)) continue;
       if (canonical.canonicalKey && (usedCanonicalKeys.has(canonical.canonicalKey) || nasSigSet.has(canonical.canonicalKey))) continue;
+      const hDedupTit = normalizeDedupTitle(h.title || '', h.artist || '');
+      const hDedupSig = hDedupTit ? `${hArtKey}:${hDedupTit}` : '';
+      if (hDedupSig && (usedSigs.has(hDedupSig) || nasSigSet.has(hDedupSig))) continue;
+      if (hDedupTit) {
+        const lastTitleSlot = usedCanonicalTitleSlots.get(hDedupTit);
+        if (lastTitleSlot !== undefined && (currentSlot - lastTitleSlot) < 12) continue;
+      }
       // Cover-band auto-dedup: reject covers of songs already owned on NAS by another artist (e.g. Walk Off the Earth - Hey Ya! when OutKast - Hey Ya! is on NAS)
       if (!seedAllowsCoverOrOst && hTit && hTit.length >= 4 && nasTitleArtists.has(hTit) && !nasTitleArtists.get(hTit).has(hArt)) continue;
+      if (!seedAllowsCoverOrOst && hDedupTit && hDedupTit.length >= 4 && nasTitleArtists.has(hDedupTit) && !nasTitleArtists.get(hDedupTit).has(hArtKey)) continue;
       if ((discoveryArtistUsage.get(hArt) || 0) >= maxDiscPerArtist) continue;
       const lastSlot = lastPlayedAtSlot.get(hArtKey);
       if (lastSlot !== undefined && (currentSlot - lastSlot) < minDelta) continue;
       const hp = cataloger.getPassport(h);
+      if (isClubHouseBlockedForSeed(seedP, hp || h)) continue;
       const hCtx = detectContextTags(h, hp);
       // Bidirectional thematic isolation in DiscoveryCache (Holiday, Children, Comedy, Halloween, Classical/OST)
       if (seedIsHoliday !== hCtx.holiday) continue;
@@ -1282,6 +1850,8 @@ async function generateMatrixQueue(params) {
       if (seedCtx.halloween !== hCtx.halloween) continue;
       if (seedCtx.soundtrack && !hCtx.soundtrack) continue;
       const hScene = String(h.scene || hp?.scene || 'global').toLowerCase();
+      const hSceneObj = { scene: hScene, vocalLanguage: hp?.vocalLanguage || h.vocalLanguage || '' };
+      if (isSceneOrLanguageVetoStrict(seedP, anchorP, hSceneObj, h)) continue;
       if (seedP.scene === 'italian' && hScene !== 'italian') continue;
       if (seedP.scene === 'latin' && hScene !== 'latin') continue;
       if (seedP.scene === 'french' && hScene !== 'french') continue;
@@ -1293,7 +1863,7 @@ async function generateMatrixQueue(params) {
       const hGenres = Array.isArray(h.genres) && h.genres.length > 0 ? h.genres : (hp?.genres || []);
       const hArtGenres = hp?.genres || [];
       const hEffectiveGenres = hArtGenres.length > 0 ? hArtGenres : hGenres;
-      if (seedP.genres[0] && hEffectiveGenres[0] && matrix.isMacroVetoed(seedP.genres[0], hEffectiveGenres[0])) continue;
+      if (isMacroVetoedStrict(seedP, anchorP, hp || h, h)) continue;
       // Energy & Era check in cache (with stricter Hop=2 AudioSonic brake)
       const hEnergy = Array.isArray(h.coords) && typeof h.coords[1] === 'number' ? h.coords[1] : (hp?.energy ?? null);
       const hHop = seedP.genres[0] && hEffectiveGenres[0] ? matrix.getGenreHopDistance(seedP.genres[0], hEffectiveGenres[0]) : 99;
@@ -1308,6 +1878,7 @@ async function generateMatrixQueue(params) {
       const seedAlign = matrix.computeFourGenreMatch(seedP.genres, hGenres, seedP.coords, h.coords || hp?.coords);
       if (hasFreshExternalPool && hGenres[0] && seedP.genres[0] && hGenres[0] !== seedP.genres[0] && seedAlign.score < 0.88) continue;
       if (seedAlign.score < Math.max(minNasScore, hasFreshExternalPool ? 0.84 : 0.60)) continue;
+      if (h.canonicalKey && typeof discoveryCache.touch === 'function') discoveryCache.touch(h.canonicalKey);
       return {
         track: { ...h, isDiscovery: true, fromDiscoveryCache: true },
         passport: hp,
@@ -1345,6 +1916,7 @@ async function generateMatrixQueue(params) {
       cursorCoords,
       prevPassport,
       seedP,
+      anchorP,
       seedYear,
       currentSlot,
       minPeerDelta: minDelta,
@@ -1353,6 +1925,8 @@ async function generateMatrixQueue(params) {
       usedCanonicalTitleSlots,
       lastPlayedAtSlot,
       discoveryArtistUsage,
+      artistUsage,
+      getArtistLimit: getDiscoveryArtistLimit,
       deterministic,
       maxDiscPerArtist,
       minScore: minNasScore,
@@ -1364,6 +1938,7 @@ async function generateMatrixQueue(params) {
         cursorCoords,
         prevPassport,
         seedP,
+        anchorP,
         seedYear: effectiveSeedYear,
         currentSlot,
         minPeerDelta: Math.min(minDelta, 2),
@@ -1372,6 +1947,8 @@ async function generateMatrixQueue(params) {
         usedCanonicalTitleSlots,
         lastPlayedAtSlot,
         discoveryArtistUsage,
+        artistUsage,
+        getArtistLimit: getDiscoveryArtistLimit,
         deterministic,
         maxDiscPerArtist: Math.max(3, maxDiscPerArtist + 2),
         minScore: minNasScore,
@@ -1412,7 +1989,9 @@ async function generateMatrixQueue(params) {
           seedFlags,
           discoveryHttpBudget
         );
-        if (disc && !usedIds.has(disc.id)) {
+        if (disc && !usedIds.has(disc.id)
+          && !normalizer.isWorkoutCompilationTrack(disc.artist || '', disc.title || '', disc.album || '')
+          && (normalizer.seedTitleIsRemix(seedSong.title || '') || !normalizer.hasClubRemixMarker(disc.title || ''))) {
           const dArt = getPrimaryArtist(disc.artist || '');
           const dTit = normalizeTitleSig(disc.title || '', disc.artist || '', getPrimaryArtist, normalizeText);
           if (!usedSigs.has(`${dArt}:${dTit}`) && !nasSigSet.has(`${dArt}:${dTit}`)) {
@@ -1567,15 +2146,99 @@ async function generateMatrixQueue(params) {
     let chosenIsDiscovery = false;
     let chosenDiag = null;
 
+    const absoluteSlot = currentSlot + rawSlotOffset;
+    const seedCadenceOffsetSlot = seedIsEurovision ? SEED_CADENCE_OFFSET_EUROVISION : 1;
+    const isSeedCadenceSlot = absoluteSlot >= seedCadenceOffsetSlot && ((absoluteSlot - seedCadenceOffsetSlot) % SEED_CADENCE_PERIOD === 0);
+    const isArcaneCadenceSlot = seedIsArcane && ((absoluteSlot - 1) % ARCANE_CADENCE_PERIOD === 0);
+    const strictNasFloor = effectiveNasFloor;
+    const tierBFloor = dynamicTierBFloor;
+
+    // 0. Seed artist cadence (~16%, every 7 slots; Offset #2 for eurovision) — never duplicates tracks.
+    if (!chosenTrack && activeBridgeSteps.length === 0 && isSeedCadenceSlot) {
+      const cadenceScored = scoreCandidatesForSlot(currentSlot, 1, tierBFloor);
+      const cadenceViable = cadenceScored.filter((c) => c.artKey === anchorArtKey && c.score >= tierBFloor);
+      let pickedSeed = softmaxPick(cadenceViable, 3, 0.05, deterministic);
+      if (!pickedSeed) {
+        const fallbackSeed = seedCadencePool
+          .filter((it) => isUnusedItem(it)
+            && !(it.dedupSig && usedSigs.has(it.dedupSig))
+            && (artistUsage.get(it.artKey) || 0) < maxPerArtist(it, currentSlot)
+            && !(it.canonicalKey && usedCanonicalKeys.has(it.canonicalKey))
+            && (!it.sceneMismatch || (sceneLock && !allowSceneRelax ? false : true))
+            && !(seedIsEurovision && it.isOutsideEurovision && !allowEurovisionRelax)
+            && (seedIsChristmas === (it.passport?.seasonalLock === 'christmas' || Boolean(it.ctx?.christmas) || Boolean(it.ctx?.holiday)))
+            && !isMacroVetoedStrict(seedP, anchorP, it.passport, it.song)
+            && !isSceneOrLanguageVetoStrict(seedP, anchorP, it.passport, it.song)
+            && (it.hopFromAnchor ?? 0) <= driftLimitHops)
+          .sort((a, b) => (b.seedMatch?.score || 0) - (a.seedMatch?.score || 0));
+        if (fallbackSeed.length > 0) {
+          pickedSeed = { ...fallbackSeed[0], score: fallbackSeed[0].seedMatch?.score || 0 };
+        }
+      }
+      if (pickedSeed) {
+        chosenTrack = pickedSeed.song;
+        chosenPassport = pickedSeed.passport;
+        chosenDiag = {
+          source: 'NAS',
+          score: Math.round((pickedSeed.score || 0) * 1000) / 1000,
+          tier: 'SeedCadence',
+          hop: pickedSeed.hopFromAnchor,
+          g1: pickedSeed.passport?.genres?.[0] || '',
+          year: pickedSeed.year || null,
+        };
+      }
+    }
+
+    // 0b. Arcane franchise periodic cadence (#1, #12, #23, #34, #45; target 0.10, max 0.16)
+    if (!chosenTrack && activeBridgeSteps.length === 0 && isArcaneCadenceSlot && arcanePicked < maxArcanePicks) {
+      const arcaneScored = scoreCandidatesForSlot(currentSlot, 1, tierBFloor)
+        .filter((c) => (c.passport?.contextFranchise === 'arcane' || c.ctx?.arcane) && !usedIds.has(c.song.id));
+      let pickedArcane = softmaxPick(arcaneScored, 3, 0.05, deterministic);
+      if (!pickedArcane) {
+        const fallbackArcane = candidatePool
+          .filter((it) => (it.passport?.contextFranchise === 'arcane' || it.ctx?.arcane) && isUnusedItem(it) && !it.sceneMismatch && (it.hopFromAnchor ?? 0) <= driftLimitHops)
+          .sort((a, b) => (b.seedMatch?.score || 0) - (a.seedMatch?.score || 0));
+        if (fallbackArcane.length > 0) pickedArcane = { ...fallbackArcane[0], score: fallbackArcane[0].seedMatch?.score || 0 };
+      }
+      if (pickedArcane) {
+        chosenTrack = pickedArcane.song;
+        chosenPassport = pickedArcane.passport;
+        arcanePicked++;
+        chosenDiag = {
+          source: 'NAS',
+          score: Math.round((pickedArcane.score || 0) * 1000) / 1000,
+          tier: 'ArcaneFranchise',
+          hop: pickedArcane.hopFromAnchor,
+          g1: pickedArcane.passport?.genres?.[0] || '',
+          year: pickedArcane.year || null,
+        };
+      }
+    }
+
+    // Tier A (strictNasFloor) and Tier B (DEFAULT_TIER_B_FLOOR) — strictly respecting macro-family veto & <=2-hop anchor
+    const slotScored = scoreCandidatesForSlot(currentSlot, 1, tierBFloor);
+    const wallThreshold = isSmallAffineNasPool ? strictNasFloor : tierBFloor;
+    const hasViableNasForWall = slotScored.some((c) => c.artistGap >= 1 && c.score >= wallThreshold);
+    const maxConsecutiveDiscoveryWall = cadenceMaxConsecutive <= 1 ? 1 : 2;
+    // Anti-wall is relaxed only when no NAS candidate above the quality floor remains.
+    const discoveryWallBlocked = hasViableNasForWall && consecutiveDiscoveryCounter >= maxConsecutiveDiscoveryWall;
     const canUseCacheForDiscovery = Boolean(discoveryCache) && effectiveEnableDiscovery;
     const canUseExternalDiscovery = externalDiscoveryAllowed && externalDiscoveriesPlanned < maxExternalCaps && (discoveryPool.length > 0 || discoveryHttpBudget.remaining > 0);
     const hasDiscoveryAvailable = effectiveEnableDiscovery && discoverySlotsPicked < maxDiscoverySlots && (canUseExternalDiscovery || canUseCacheForDiscovery);
+    const cyclePos = cadenceCycleLen > 0 ? ((absoluteSlot - 1) % cadenceCycleLen) : 0;
+    const isScheduledDiscoverySlot = discoveryOnly || (cadenceMaxConsecutive > 0 && cyclePos >= cadenceNasPerDisc);
+    // Each scheduled slot creates one Discovery obligation. Seed/Arcane cadence may
+    // take the slot, but the obligation rolls to the next slot (and cascades if needed).
+    if (isScheduledDiscoverySlot) deferredDiscoverySlots++;
     const isRatioDiscoverySlot =
       !chosenTrack &&
       activeBridgeSteps.length === 0 &&
       hasDiscoveryAvailable &&
-      consecutiveDiscoveryCounter === 0 &&
-      nasTrackCounter >= effectiveDiscoveryRatio;
+      deferredDiscoverySlots > 0 &&
+      !discoveryWallBlocked;
+    if (!isRatioDiscoverySlot && isScheduledDiscoverySlot && discoveryWallBlocked && deferredDiscoverySlots > 0) {
+      deferredDiscoverySlots--;
+    }
 
     if (isRatioDiscoverySlot) {
       const pickedDisc = await tryPickDiscovery(currentSlot, 7);
@@ -1593,11 +2256,6 @@ async function generateMatrixQueue(params) {
         };
       }
     }
-
-    // Tier A (strictNasFloor) and Tier B (DEFAULT_TIER_B_FLOOR) — strictly respecting macro-family veto & <=2-hop anchor
-    const strictNasFloor = minNasScore;
-    const tierBFloor = Math.min(strictNasFloor, DEFAULT_TIER_B_FLOOR);
-    const slotScored = scoreCandidatesForSlot(currentSlot, 1, tierBFloor);
     const filterSlot = (minDelta, floor) =>
       slotScored.filter((c) => c.score >= floor && c.artistGap >= minDelta);
 
@@ -1644,8 +2302,13 @@ async function generateMatrixQueue(params) {
       }
     }
 
-    // Discovery fill when Tier A NAS is exhausted (never stacked in blocks if Tier B NAS can interleave)
-    if (!chosenTrack && hasDiscoveryAvailable && consecutiveDiscoveryCounter === 0) {
+    // Discovery fill when Tier A NAS is exhausted (respects cadence consecutive budget + anti-wall while NAS valid)
+    if (
+      !chosenTrack &&
+      hasDiscoveryAvailable &&
+      !discoveryWallBlocked &&
+      (cadenceMaxConsecutive > 1 || consecutiveDiscoveryCounter === 0 || !hasViableNasForWall)
+    ) {
       const pickedDisc = await tryPickDiscovery(currentSlot, 5);
       if (pickedDisc) {
         chosenTrack = pickedDisc.track;
@@ -1700,6 +2363,20 @@ async function generateMatrixQueue(params) {
 
     if (!chosenTrack) break;
 
+    // Final fail-closed invariant: no candidate can bypass macro-family or language-scene locks.
+    // Shared Christmas/holiday context can cross scene locks (seasonalLock remains strictly isolated by title).
+    const chosenIsChristmas = chosenPassport?.seasonalLock === 'christmas'
+      || (Array.isArray(chosenPassport?.genres) && chosenPassport.genres.includes('holiday'));
+    const sameSeasonalTheme = Boolean(seedIsChristmas && chosenIsChristmas);
+    if (isMacroVetoedStrict(seedP, anchorP, chosenPassport, chosenTrack)
+      || (!sameSeasonalTheme && isSceneOrLanguageVetoStrict(seedP, anchorP, chosenPassport, chosenTrack))) {
+      chosenTrack = null;
+      chosenPassport = null;
+      chosenIsDiscovery = false;
+      chosenDiag = null;
+      continue;
+    }
+
     finalQueue.push(chosenDiag ? attachDiag(chosenTrack, chosenDiag) : chosenTrack);
     usedIds.add(chosenTrack.id);
     const chosenCanonical = normalizer.buildCanonicalTrackKey(chosenTrack.artist || '', chosenTrack.title || '');
@@ -1707,12 +2384,17 @@ async function generateMatrixQueue(params) {
     const chosenTit = chosenCanonical.canonicalTitleKey || normalizeTitleSig(chosenTrack.title || '', chosenTrack.artist || '', getPrimaryArtist, normalizeText);
     const chosenArtKey = normalizeArtistKey(chosenCanonical.primaryArtist || chosenTrack.artist || chosenArt);
     usedSigs.add(`${chosenArt}:${chosenTit}`);
+    const chosenDedupTit = normalizeDedupTitle(chosenTrack.title || '', chosenTrack.artist || '');
+    if (chosenArtKey && chosenTit) usedSigs.add(`${chosenArtKey}:${chosenTit}`);
+    if (chosenArtKey && chosenDedupTit) usedSigs.add(`${chosenArtKey}:${chosenDedupTit}`);
     if (chosenCanonical.canonicalKey) usedCanonicalKeys.add(chosenCanonical.canonicalKey);
     if (chosenTit) usedCanonicalTitleSlots.set(chosenTit, finalQueue.length);
+    if (chosenDedupTit) usedCanonicalTitleSlots.set(chosenDedupTit, finalQueue.length);
     artistUsage.set(chosenArtKey, (artistUsage.get(chosenArtKey) || 0) + 1);
     lastPlayedAtSlot.set(chosenArtKey, finalQueue.length);
 
     if (chosenIsDiscovery) {
+      if (deferredDiscoverySlots > 0) deferredDiscoverySlots--;
       discoveryArtistUsage.set(chosenArt, (discoveryArtistUsage.get(chosenArt) || 0) + 1);
       discoverySlotsPicked++;
       nasTrackCounter = 0;
@@ -1804,6 +2486,7 @@ async function generateMatrixQueue(params) {
         cursorCoords: seedP.coords,
         prevPassport,
         seedP,
+        anchorP,
         seedYear: effectiveSeedYear,
         currentSlot: finalQueue.length + reserveCands.length + 1,
         minPeerDelta: 1,
@@ -1812,6 +2495,8 @@ async function generateMatrixQueue(params) {
         usedCanonicalTitleSlots,
         lastPlayedAtSlot,
         discoveryArtistUsage,
+        artistUsage,
+        getArtistLimit: getDiscoveryArtistLimit,
         deterministic,
         minScore: minNasScore,
       });
@@ -2054,10 +2739,25 @@ module.exports = {
   generateMatrixQueue,
   generateTransitionQueue,
   buildTimeCapsule,
+  buildDiscoveryCandidatePool,
+  octaveBpmDiff,
+  isClubHouseBlockedForSeed,
   computeProfileMaturity,
+  computeDossierTieBreaker,
   computeMultiplicativeScore,
+  SEED_CADENCE_PERIOD,
+  SEED_CADENCE_OFFSET_EUROVISION,
+  ARCANE_CADENCE_PERIOD,
+  ARCANE_TARGET_RATIO,
+  ARCANE_MAX_RATIO,
+  SCENE_LOCKS,
+  ACOUSTIC_DELTAS,
   DEFAULT_MIN_NAS_SCORE,
   BRIDGE_CLOSE_AFFINITY,
   BRIDGE_SCARCITY_THRESHOLD,
   DEFAULT_DRIFT_LIMIT_HOPS,
+  isInterludeTrack,
+  computeCandidateAcousticSimilarity,
+  normalizeArtistKey,
+  normalizeDedupTitle,
 };

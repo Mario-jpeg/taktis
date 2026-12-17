@@ -26,7 +26,70 @@ const { DiscoveryCache } = require('./discovery_cache');
 const { DiscoveryGuard } = require('./discovery_guard');
 const { EngineConfigManager } = require('./engine_config');
 const { WeeklyDiscoveryService } = require('./weekly_discovery');
+const { LocalAudioDspService, resolveLibraryTrackPath } = require('./audio_dsp_analyzer');
 let trackCataloger = null;
+let audioDspService = null;
+let metadataAuditState = {
+  running: false,
+  phase: 'idle',
+  total: 0,
+  processed: 0,
+  repaired: 0,
+  percent: 0,
+  current: null,
+  remaining: 0,
+  remainingManual: [],
+  diskWrite: null,
+  sourceStats: { wikidata: 0, acousticbrainz: 0, musicbrainz: 0, deezer: 0, discogs: 0, itunes: 0, lrclib: 0, listenbrainz: 0, local_dsp: 0 },
+  startedAt: null,
+  finishedAt: null,
+};
+
+// Session anti-repeat registry (RAM, TTL 6h, max 2000 IDs per session).
+const AUTOPLAY_SESSION_TTL_MS = 6 * 60 * 60 * 1000;
+const AUTOPLAY_SESSION_MAX_IDS = 2000;
+const autoplaySessions = new Map();
+function sessionTrackKey(track) {
+  if (!track) return '';
+  try {
+    return metadataNormalizer.buildCanonicalTrackKey(track.artist || '', track.title || '').canonicalKey || '';
+  } catch {
+    return `${String(track.artist || '').toLowerCase()}::${String(track.title || '').toLowerCase()}`;
+  }
+}
+function pruneAutoplaySessions(now = Date.now()) {
+  for (const [sid, entry] of autoplaySessions.entries()) {
+    if (!entry || now - entry.updatedAt > AUTOPLAY_SESSION_TTL_MS) autoplaySessions.delete(sid);
+  }
+}
+function getAutoplaySession(sessionId) {
+  const sid = String(sessionId || '').trim().slice(0, 128);
+  if (!sid) return null;
+  pruneAutoplaySessions();
+  let entry = autoplaySessions.get(sid);
+  if (!entry) {
+    entry = { ids: new Set(), keys: new Set(), orderedIds: [], updatedAt: Date.now() };
+    autoplaySessions.set(sid, entry);
+  }
+  return entry;
+}
+function registerAutoplaySessionTracks(entry, tracks) {
+  if (!entry || !Array.isArray(tracks)) return;
+  for (const t of tracks) {
+    if (!t) continue;
+    if (t.id && !entry.ids.has(String(t.id))) {
+      entry.ids.add(String(t.id));
+      entry.orderedIds.push(String(t.id));
+      while (entry.orderedIds.length > AUTOPLAY_SESSION_MAX_IDS) {
+        const evicted = entry.orderedIds.shift();
+        if (evicted && evicted !== String(t.id)) entry.ids.delete(evicted);
+      }
+    }
+    const key = sessionTrackKey(t);
+    if (key && entry.keys.size < AUTOPLAY_SESSION_MAX_IDS) entry.keys.add(key);
+  }
+  entry.updatedAt = Date.now();
+}
 
 const PORT = parseInt(process.env.PORT || '4536', 10);
 const DATA_DIR = process.env.TAKTIS_ENGINE_DATA_DIR || process.env.SYMBRAIN_DATA_DIR || process.env.DATA_DIR || __dirname;
@@ -65,6 +128,7 @@ let SUBSONIC_USER = 'admin';
 let SUBSONIC_PASS = '';
 let LASTFM_API_KEY = '';
 let LASTFM_USER = '';
+let DISCOGS_TOKEN = '';
 let TAKTIS_ENGINE_ADMIN_SECRET = '';
 
 function applyRuntimeConfig() {
@@ -75,9 +139,12 @@ function applyRuntimeConfig() {
   SUBSONIC_PASS = eff.subsonicPass;
   LASTFM_API_KEY = eff.lastfmApiKey;
   LASTFM_USER = eff.lastfmUser;
+  DISCOGS_TOKEN = eff.discogsToken || '';
   TAKTIS_ENGINE_ADMIN_SECRET = eff.envAdminSecret;
   if (trackCataloger) {
     trackCataloger.lastFmApiKey = LASTFM_API_KEY;
+    trackCataloger._discogsToken = DISCOGS_TOKEN;
+    trackCataloger.setActiveSchema(eff.passportSchemaVersion);
   }
 }
 applyRuntimeConfig();
@@ -1991,7 +2058,8 @@ async function querySubsonic(endpoint, params = {}, baseUrl = NAVIDROME_URL) {
   const q = new URLSearchParams({ ...auth, ...params });
   const url = `${baseUrl}/rest/${endpoint}?${q.toString()}`;
 
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  // Dedicated client identity: Navidrome enables real file paths per player.
+  const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'TaktisEngine/3.0' } });
   if (!res.ok) throw new Error(`Subsonic ${endpoint} HTTP ${res.status}`);
   const data = await res.json();
   const subRes = data['subsonic-response'];
@@ -2045,6 +2113,13 @@ async function syncNasTracks(force = false) {
         for (const songs of chunkResults) {
           for (const s of songs) {
             if (s && s.id) {
+              // Normalize real absolute library paths to paths relative to MUSIC_LIBRARY_PATH.
+              const rawPath = String(s.path || '');
+              if (rawPath && path.isAbsolute(rawPath)) {
+                const libraryRoot = path.resolve(process.env.MUSIC_LIBRARY_PATH || '/music');
+                const rel = path.relative(libraryRoot, path.resolve(rawPath));
+                if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) s.path = rel;
+              }
               allSongs.push(s);
               const artPrimary = getPrimaryArtist(s.artist || '');
               if (artPrimary) artSet.add(artPrimary);
@@ -3041,13 +3116,15 @@ const deezerRadioCache = new Map();
 const DEEZER_RADIO_CACHE_TTL_MS = 15 * 60 * 1000;
 const MAX_DEEZER_RADIO_CACHE = 250;
 
-async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedClusters = [], seedFlags = {}) {
+async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedClusters = [], seedFlags = {}, opts = {}) {
   const cleanArtist = getPrimaryArtist(seedArtist);
   const searchArtist = getSearchArtistName(seedArtist) || cleanArtist;
   const cleanTrack = (seedTitle || '').replace(/\s*[\(\[].*?[\)\]]/g, '').trim();
 
   const cacheKey = `${cleanArtist}:${normalizeText(cleanTrack)}:${isItalian ? '1' : '0'}:${(seedClusters || []).join(',')}`;
-  const cachedEntry = deezerRadioCache.get(cacheKey);
+  // A widened small-scene retry must bypass any partial cached response so the
+  // single widened query can actually run once.
+  const cachedEntry = opts.widenFallback ? null : deezerRadioCache.get(cacheKey);
   if (cachedEntry && Date.now() - cachedEntry.cachedAt < DEEZER_RADIO_CACHE_TTL_MS) {
     return {
       tracks: cachedEntry.data.tracks,
@@ -3069,6 +3146,84 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   };
 
   if (!seedArtist) return result;
+
+  // Small-scene widened retry: a single same-scene Deezer query, then strict scene/tag validation.
+  if (opts.widenFallback) {
+    const sceneOverride = String(opts.sceneCluster || '').toUpperCase();
+    const widenScene = sceneOverride
+      || (Array.isArray(seedClusters) && seedClusters.includes('KPOP') ? 'KPOP' : '')
+      || (Array.isArray(seedClusters) && seedClusters.includes('LATIN') ? 'LATIN' : '');
+    const sceneTerm = widenScene === 'KPOP' ? 'kpop' : (widenScene === 'LATIN' ? 'reggaeton' : '');
+    const widenGenres = widenScene === 'KPOP' ? ['k-pop'] : (widenScene === 'LATIN' ? ['reggaeton'] : []);
+    const widenAllowClassical = Array.isArray(seedClusters) && seedClusters.includes('CLASSICAL_JAZZ');
+    const hopSceneTags = /\b(k-?pop|kpop|korean|korea|reggaeton|latin|latino|latina|bachata|salsa|merengue|trap latino|musica latina|cumbia|bolero)\b/i;
+    const isCandidateInSmallScene = (artistName, title) => {
+      const raw = String(artistName || '');
+      const text = `${raw} ${title || ''}`;
+      if (widenScene === 'KPOP' && /[\uac00-\ud7af]/.test(text)) return true;
+      if (widenScene === 'LATIN' && /[\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc]/i.test(text)) return true;
+      const keys = [...new Set([
+        getPrimaryArtist(raw),
+        normalizeText(raw),
+        normalizeText(raw).replace(/\s+/g, ''),
+        raw.toLowerCase().trim(),
+      ].filter(Boolean))];
+      for (const key of keys) {
+        const dyn = dynamicArtistClusters.get(key);
+        const clusters = Array.isArray(dyn) ? dyn : (dyn ? [dyn] : []);
+        if (clusters.some((c) => widenScene === 'KPOP' ? c === 'KPOP' : c === 'LATIN')) return true;
+        const tags = artistTagCache.get(key) || [];
+        if (tags.some((tag) => hopSceneTags.test(String(tag || '')))) {
+          if (widenScene === 'KPOP' && /\b(k-?pop|kpop|korean|korea)\b/i.test(tags.join(' '))) return true;
+          if (widenScene === 'LATIN' && /\b(reggaeton|latin|latino|latina|bachata|salsa|merengue|trap latino|musica latina|cumbia|bolero)\b/i.test(tags.join(' '))) return true;
+        }
+      }
+      return false;
+    };
+    if (sceneTerm) {
+      try {
+        const sRes = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(sceneTerm)}&limit=100`, {
+          headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+          signal: AbortSignal.timeout(3800),
+        }).then((r) => r.json());
+        const sTracks = Array.isArray(sRes?.data) ? sRes.data : [];
+        const seenIds = new Set();
+        for (const st of sTracks) {
+          if (!st || !st.id || !st.title || !st.artist?.name) continue;
+          if (seenIds.has(String(st.id))) continue;
+          if (/\b(instrumental|karaoke|acapella|acappella|backing track|pistas)\b/i.test(`${st.artist.name} ${st.title}`)) continue;
+          if (!isCandidateInSmallScene(st.artist.name, st.title)) continue;
+          const sArtP = getPrimaryArtist(st.artist.name);
+          const sTitN = normalizeText(st.title);
+          const sSig = `${sArtP}:${sTitN}`;
+          if (nasSignatures.has(sSig)) continue;
+          if (isSeasonalOrJunkTrack({ id: st.id, title: st.title, artist: st.artist.name, duration: st.duration || 210 }, seedFlags)) continue;
+          if (isItalian && !isStrictlyAllowedInItalianQuarantine(st.artist.name, cleanArtist)) continue;
+          if (!isItalian && !widenAllowClassical && isItalianArtistName(st.artist.name)) continue;
+          seenIds.add(String(st.id));
+          const cUrl = st.album?.cover_xl || st.album?.cover_big || st.album?.cover_medium;
+          result.discoveryCandidates.push({
+            id: `ext-deezer-song-${st.id}`,
+            title: st.title,
+            artist: st.artist.name,
+            album: st.album?.title || 'Deezer Discovery',
+            duration: st.duration || 210,
+            coverArt: cUrl || `ext-deezer-song-${st.id}`,
+            contentType: 'audio/mpeg',
+            suffix: 'mp3',
+            bpm: st.bpm,
+            rank: st.rank,
+            match: 0.82,
+            genres: widenGenres,
+            source: 'deezer-search-fallback',
+            year: st.album?.release_date ? parseInt(String(st.album.release_date).substring(0, 4), 10) : undefined,
+            isDiscovery: true,
+          });
+        }
+      } catch {}
+    }
+    return result;
+  }
 
   let artistId = null;
   let trackId = null;
@@ -3105,7 +3260,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
     } catch {}
   }
 
-  if (!artistId) return result;
+  if (!artistId && !opts.widenFallback) return result;
 
   const candidateMap = new Map();
   const tasks = [];
@@ -3159,7 +3314,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   }
 
   // 1. Fetch Top Tracks of the Seed Artist (Spotify Radio always includes 2-3 top hits of the seed artist!)
-  tasks.push(
+  if (artistId) tasks.push(
     fetch(`https://api.deezer.com/artist/${artistId}/top?limit=10`, {
       headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
       signal: AbortSignal.timeout(2000),
@@ -3177,7 +3332,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   );
 
   // 2. Fetch Artist Radio (algorithmic tracks)
-  tasks.push(
+  if (artistId) tasks.push(
     fetch(`https://api.deezer.com/artist/${artistId}/radio?limit=40`, {
       headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
       signal: AbortSignal.timeout(2200),
@@ -3196,7 +3351,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   );
 
   // 3. Fetch Related Artists ("Fans Also Like" Graph + Hop-2 expansion for cold-start)
-  tasks.push(
+  if (artistId) tasks.push(
     fetch(`https://api.deezer.com/artist/${artistId}/related?limit=16`, {
       headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
       signal: AbortSignal.timeout(2000),
@@ -3313,7 +3468,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   }
 
   // Fallback / Enrichment for niche or sparse discovery results:
-  if (result.discoveryCandidates.length < 18) {
+  if (result.discoveryCandidates.length < (opts.widenFallback ? 40 : 18)) {
     try {
       const CLUSTER_SEARCH_TERMS = {
         MEDITERRANEAN_FUNK_CANTAUTORI: 'italian funk soul cantautori',
@@ -3336,15 +3491,30 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
       };
       const effectiveLeadCluster = (Array.isArray(seedClusters) && seedClusters[0]) || getGenreClusters(result.seedGenres)[0];
       const fallbackQueries = [];
-      if (result.discoveryCandidates.length === 0) {
-        fallbackQueries.push(`artist:"${searchArtist}"`, `${searchArtist} ${cleanTrack}`.trim());
-      }
-      if (effectiveLeadCluster && CLUSTER_SEARCH_TERMS[effectiveLeadCluster]) {
-        fallbackQueries.push(CLUSTER_SEARCH_TERMS[effectiveLeadCluster]);
+      if (opts.widenFallback) {
+        // Single widened scene query used only for the small-scene (kpop/latin) retry.
+        const sceneOverride = String(opts.sceneCluster || '').toUpperCase();
+        const widenScene = sceneOverride
+          || (Array.isArray(seedClusters) && seedClusters.includes('KPOP') ? 'KPOP' : '')
+          || (Array.isArray(seedClusters) && seedClusters.includes('LATIN') ? 'LATIN' : '')
+          || effectiveLeadCluster || '';
+        // Use concise scene search terms: they return a broad, same-scene pool on Deezer.
+        const sceneTerm = widenScene === 'KPOP'
+          ? 'kpop'
+          : (widenScene === 'LATIN' ? 'reggaeton' : (CLUSTER_SEARCH_TERMS[widenScene] || ''));
+        if (sceneTerm) fallbackQueries.push(sceneTerm);
+      } else {
+        if (result.discoveryCandidates.length === 0) {
+          fallbackQueries.push(`artist:"${searchArtist}"`, `${searchArtist} ${cleanTrack}`.trim());
+        }
+        if (effectiveLeadCluster && CLUSTER_SEARCH_TERMS[effectiveLeadCluster]) {
+          fallbackQueries.push(CLUSTER_SEARCH_TERMS[effectiveLeadCluster]);
+        }
       }
       for (const fq of fallbackQueries) {
-        if (result.discoveryCandidates.length >= 25) break;
-        const sRes = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(fq)}&limit=15`, {
+        if (result.discoveryCandidates.length >= (opts.widenFallback ? 45 : 25)) break;
+        const sLimit = opts.widenFallback ? 50 : 15;
+        const sRes = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(fq)}&limit=${sLimit}`, {
           headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
           signal: AbortSignal.timeout(2000),
         }).then((r) => r.json()).catch(() => null);
@@ -3426,6 +3596,9 @@ async function resolveDeezerDiscoveryTrack(artist, title, opts = {}) {
     connectorConfigured: Boolean(REMOTE_PROXY_URL),
     isSkip: Boolean(opts.discoveryContext?.isSkip),
     isPrefetch: Boolean(opts.discoveryContext?.isPrefetch),
+    isReplenish: Boolean(opts.discoveryContext?.isReplenish),
+    isInitialAutoplay: Boolean(opts.discoveryContext?.isInitialAutoplay),
+    cacheSparse: Boolean(opts.discoveryContext?.cacheSparse),
     playbackProgress: typeof opts.discoveryContext?.playbackProgress === 'number'
       ? opts.discoveryContext.playbackProgress
       : null,
@@ -3908,7 +4081,40 @@ async function fetchDiscoveryTrack(
 // -------------------------------------------------------------
 // AUTOPLAY QUEUE GENERATOR (Spotify 2.0 Markov Trajectory Engine)
 // -------------------------------------------------------------
-async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(), enableDiscovery = true, recentHistory = [], trajectoryMode = 'balanced', clientUser = '', discoveryContext = {}) {
+function warmDiscoveryCacheInBackground(seedSong) {
+  if (!seedSong || !seedSong.artist || !seedSong.title || !discoveryCache) return;
+  setImmediate(async () => {
+    try {
+      const seedPrimary = getPrimaryArtist(seedSong.artist || '');
+      const cachedTags = artistTagCache.get(seedPrimary) || [];
+      const seedClusters = getGenreClusters(cachedTags);
+      const deezerData = await fetchDeezerRadio(seedSong.artist, seedSong.title, false, seedClusters, { allowHoliday: true });
+      const candidates = Array.isArray(deezerData?.discoveryCandidates) ? deezerData.discoveryCandidates.slice(0, 4) : [];
+      if (candidates.length === 0) return;
+      const cat = ensureTrackCataloger();
+      for (const c of candidates) {
+        if (!c || !c.artist || !c.title) continue;
+        const p = cat ? cat.getPassport({ artist: c.artist, title: c.title, genre: (c.genres || [])[0] || '' }) : null;
+        const rawId = Buffer.from(`${c.artist}::${c.title}`).toString('base64url').slice(0, 24);
+        discoveryCache.put({
+          id: `ext-deezer-bg-${rawId}`,
+          title: c.title,
+          artist: c.artist,
+          album: c.album || 'Discovery Mix',
+          duration: c.duration || 210,
+          year: c.year || undefined,
+          bpm: c.bpm || undefined,
+          genres: p?.genres,
+          scene: p?.scene || 'global',
+          genre: (c.genres || []).join(', '),
+          isDiscovery: true,
+        });
+      }
+    } catch {}
+  });
+}
+
+async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(), enableDiscovery = true, recentHistory = [], trajectoryMode = 'balanced', clientUser = '', discoveryContext = {}, anchorSeedSong = null, options = {}) {
   if (nasTracks.length === 0) {
     await syncNasTracks();
   }
@@ -3985,13 +4191,14 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
   // 2. Collaborative filtering graph + Seed Passport IN PARALLEL (even tighter caps when Discovery is OFF)
   const cat = ensureTrackCataloger();
   const netCap = enableDiscovery ? 600 : 280;
-  const [lastFmData, deezerData, seedTrackTags, activeDeezerCooc, seedPassportPrefetched] = await Promise.all([
+  const [lastFmData, deezerDataInitial, seedTrackTags, activeDeezerCooc, seedPassportPrefetched] = await Promise.all([
     withCap(fetchLastFmSimilar(seedSong.artist, seedSong.title, seedClusters), enableDiscovery ? 520 : 260, { artists: new Map(), tracks: new Map() }),
     withCap(fetchDeezerRadio(seedSong.artist, seedSong.title, seedIsItalian, seedClusters, seedFlags), netCap, null),
     withCap(seedTrackTagsPromise, enableDiscovery ? 420 : 250, []),
     withCap(getDeezerPlaylistCooccurrence(seedSong.artist, seedIsItalian), enableDiscovery ? 450 : 250, {}),
     cat ? withCap(cat.ensureSeedPassport(seedSong), 450, null) : Promise.resolve(null),
   ]);
+  let deezerData = deezerDataInitial;
 
   const mergeSeedSubClusters = (candidateClusters) => {
     if (!Array.isArray(candidateClusters) || candidateClusters.length === 0) return;
@@ -4010,6 +4217,36 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
 
   if (Array.isArray(seedTrackTags) && seedTrackTags.length > 0) {
     mergeSeedSubClusters(getGenreClusters(seedTrackTags));
+  }
+  const seedPassportScene = String(seedPassportPrefetched?.scene || '').toLowerCase();
+  if (seedPassportScene === 'kpop' && !seedClusters.includes('KPOP')) seedClusters.unshift('KPOP');
+  if (seedPassportScene === 'latin' && !seedClusters.includes('LATIN')) seedClusters.unshift('LATIN');
+  // Small-scene Discovery resilience: when k-pop/latin external fetch is empty, timed out
+  // or too thin to backfill the queue, perform exactly one retry with a widened same-scene query.
+  const smallSceneCluster = seedClusters.includes('KPOP') || seedPassportScene === 'kpop'
+    ? 'KPOP'
+    : (seedClusters.includes('LATIN') || seedSceneLang === 'LANG_ES' || seedPassportScene === 'latin' ? 'LATIN' : null);
+  const smallSceneDiscoveryRetry = enableDiscovery && Boolean(smallSceneCluster);
+  if (smallSceneDiscoveryRetry) {
+    const retryData = await withCap(
+      fetchDeezerRadio(seedSong.artist, seedSong.title, seedIsItalian, seedClusters, seedFlags, { widenFallback: true, sceneCluster: smallSceneCluster }),
+      2200,
+      null
+    );
+    if (retryData && Array.isArray(retryData.discoveryCandidates) && retryData.discoveryCandidates.length > 0) {
+      const existingCandidates = Array.isArray(deezerData?.discoveryCandidates) ? deezerData.discoveryCandidates : [];
+      const seenCandidateIds = new Set(existingCandidates.map((c) => String(c.id)));
+      const mergedCandidates = [
+        ...existingCandidates,
+        ...retryData.discoveryCandidates.filter((c) => !seenCandidateIds.has(String(c.id))),
+      ];
+      deezerData = {
+        ...(deezerData || {}),
+        ...retryData,
+        discoveryCandidates: mergedCandidates,
+        seedGenres: (retryData.seedGenres && retryData.seedGenres.length > 0) ? retryData.seedGenres : (deezerData?.seedGenres || []),
+      };
+    }
   }
   if (Array.isArray(deezerData?.seedGenres) && deezerData.seedGenres.length > 0) {
     const dzClusters = getGenreClusters(deezerData.seedGenres);
@@ -4097,6 +4334,10 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
         : null;
       const matrixQueue = await generateMatrixQueue({
         seedSong,
+        anchorSeedSong: anchorSeedSong || seedSong,
+        anchorSeedId: options.anchorSeedId || null,
+        isReplenish: Boolean(options.isReplenish || discoveryContext?.isReplenish),
+        slotOffset: Number(options.slotOffset || discoveryContext?.slotOffset || 0) || 0,
         seedPassportPrefetched,
         count,
         excludeIds,
@@ -5598,10 +5839,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const cat = ensureTrackCataloger();
-      const filter = urlObj.searchParams.get('filter') || 'all';
-      const search = urlObj.searchParams.get('search') || '';
-      const limit = Number(urlObj.searchParams.get('limit') || 60);
-      const offset = Number(urlObj.searchParams.get('offset') || 0);
+      const filter = reqUrl.searchParams.get('filter') || 'all';
+      const search = reqUrl.searchParams.get('search') || '';
+      const limit = Number(reqUrl.searchParams.get('limit') || 60);
+      const offset = Number(reqUrl.searchParams.get('offset') || 0);
       const report = cat
         ? cat.getMetadataHealthReport(nasTracks, { filter, search, limit, offset })
         : { totalTracks: 0, kpi: { complete: { count: 0, percent: 0 }, partial: { count: 0, percent: 0 }, needsImprovement: { count: 0, percent: 0 } }, warningCounts: {}, filteredTotal: 0, items: [] };
@@ -5609,8 +5850,28 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({
         ok: true,
         ...report,
+        audioDsp: ensureAudioDspService().getStatus(),
         availableGenres: genreMatrix3D.ALL_GENRE_IDS,
       }));
+      return;
+    }
+
+    // Dashboard: local DSP progress and cooperative start/pause control.
+    if (pathname === '/api/dashboard/metadata-health/dsp' && (req.method === 'GET' || req.method === 'POST')) {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      const dsp = ensureAudioDspService();
+      if (req.method === 'POST') {
+        const body = await readRequestBody(req);
+        const action = String(body.action || 'start').toLowerCase();
+        if (action === 'pause' || action === 'stop') dsp.pause();
+        else dsp.start();
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, audioDsp: dsp.getStatus() }));
       return;
     }
 
@@ -5647,6 +5908,51 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Dashboard: Quick action "Apply language/genre to the whole artist" (all passports of the same artist)
+    if (pathname === '/api/dashboard/metadata-health/artist-apply' && req.method === 'POST') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      try {
+        const body = await readRequestBody(req);
+        const cat = ensureTrackCataloger();
+        if (!cat) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Cataloger unavailable' }));
+          return;
+        }
+        let artist = String(body.artist || '').trim();
+        let vocalLanguage = body.vocalLanguage;
+        let primaryGenre = body.primaryGenre;
+        const trackId = String(body.trackId || '').trim();
+        if (trackId) {
+          const tp = cat.passports.get(trackId);
+          if (tp) {
+            if (!artist) artist = tp.primaryArtist || tp.artist || '';
+            if (vocalLanguage === undefined) vocalLanguage = tp.vocalLanguage || undefined;
+            if (primaryGenre === undefined) {
+              const g1 = (tp.genres || []).find((g) => !/^(mainstream-pop|pop-rock|alt-rock|indie-pop|indietronica)$/.test(g));
+              if (g1) primaryGenre = g1;
+            }
+          }
+        }
+        if (!artist) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Missing artist' }));
+          return;
+        }
+        const result = cat.applyArtistOverride(artist, { vocalLanguage, primaryGenre, genres: body.genres });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, ...result }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: err?.message || 'Artist apply failed' }));
+      }
+      return;
+    }
+
     // Dashboard: Local Engine Manual Override (primaryGenre, year, scene — never modifies NAS audio files)
     if (pathname === '/api/dashboard/metadata-health/override' && req.method === 'POST') {
       if (!isAuthorizedAdminRequest(req)) {
@@ -5675,6 +5981,101 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: false, error: err?.message || 'Override failed' }));
       }
+      return;
+    }
+
+    // Dashboard: "Controlla & Ripara Metadati NAS" — verifies atomic disk write and repairs passports in background
+    if (pathname === '/api/dashboard/metadata-health/audit-repair' && req.method === 'POST') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      try {
+        let body = {};
+        try { body = await readRequestBody(req); } catch {}
+        const cat = ensureTrackCataloger();
+        if (!cat) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Cataloger unavailable' }));
+          return;
+        }
+        if (metadataAuditState.running) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, alreadyRunning: true, ...metadataAuditState }));
+          return;
+        }
+        // Verify atomic persistence (tmp + renameSync) of track_passports.json before starting repair.
+        const diskWrite = cat.savePassports();
+        if (!diskWrite.ok) {
+          metadataAuditState = { ...metadataAuditState, running: false, phase: 'error', diskWrite, error: diskWrite.error || 'Atomic disk write failed' };
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Atomic disk write failed', diskWrite }));
+          return;
+        }
+        const limit = Number(body.limit);
+        const forceRebuild = Boolean(body.forceRebuild);
+        const targetTracks = Number.isFinite(limit) && limit > 0 ? nasTracks.slice(0, Math.round(limit)) : nasTracks;
+        const targetSchemaVersion = Number(body.schemaVersion) === 12 ? 12 : (Number(body.schemaVersion) === 14 ? 14 : engineConfig.getEffectiveConfig().passportSchemaVersion);
+        const initialTotal = forceRebuild
+          ? targetTracks.filter((t) => t && t.id && !/^(ext-|external-|yt-|disc-|mb-)/.test(String(t.id))).length
+          : cat.getMetadataRepairCandidates(targetTracks).length;
+        metadataAuditState = {
+          running: true,
+          phase: forceRebuild ? 'rebuilding' : 'repairing',
+          forceRebuild,
+          schemaVersion: targetSchemaVersion,
+          total: initialTotal,
+          processed: 0,
+          repaired: 0,
+          percent: 0,
+          current: null,
+          remaining: 0,
+          remainingManual: [],
+          diskWrite,
+          sourceStats: { wikidata: 0, acousticbrainz: 0, musicbrainz: 0, deezer: 0, discogs: 0, itunes: 0, lrclib: 0, listenbrainz: 0, local_dsp: 0 },
+          startedAt: Date.now(),
+          finishedAt: null,
+        };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, ...metadataAuditState }));
+        setImmediate(() => {
+          cat.runMetadataAuditRepair(targetTracks, {
+            forceRebuild,
+            targetSchemaVersion,
+            onProgress: (st) => {
+              metadataAuditState = { ...st, forceRebuild, schemaVersion: targetSchemaVersion, diskWrite: st.diskWrite || diskWrite };
+            },
+          })
+            .then((finalState) => {
+              metadataAuditState = { ...finalState, diskWrite: finalState.diskWrite || diskWrite };
+            })
+            .catch((err) => {
+              metadataAuditState = { ...metadataAuditState, running: false, phase: 'error', error: err?.message || 'Repair failed', finishedAt: Date.now() };
+            });
+        });
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: err?.message || 'Audit repair failed' }));
+      }
+      return;
+    }
+
+    if (pathname === '/api/dashboard/metadata-health/audit-status' && req.method === 'GET') {
+      if (!isAuthorizedAdminRequest(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }));
+        return;
+      }
+      const cat = ensureTrackCataloger();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        ok: true,
+        ...metadataAuditState,
+        sourceStats: metadataAuditState.sourceStats || { wikidata: 0, acousticbrainz: 0, musicbrainz: 0, deezer: 0, discogs: 0, itunes: 0, lrclib: 0, listenbrainz: 0, local_dsp: 0 },
+        passportSourceCounts: cat && typeof cat.getMetadataSourceCounts === 'function' ? cat.getMetadataSourceCounts() : {},
+        lastSave: cat?.lastSaveResult || metadataAuditState.diskWrite || null,
+      }));
       return;
     }
 
@@ -5971,10 +6372,9 @@ const server = http.createServer(async (req, res) => {
         }
 
         const musicRoot = path.resolve('/music');
-        const cleanRel = relPath.replace(/^[/\\]+/, '');
-        const fullPath = path.resolve(musicRoot, cleanRel);
+        const fullPath = resolveLibraryTrackPath({ path: relPath }, musicRoot);
 
-        if (!fullPath.startsWith(musicRoot + path.sep)) {
+        if (!fullPath) {
           res.writeHead(403);
           res.end(JSON.stringify({ ok: false, error: 'Forbidden path: outside music directory' }));
           return;
@@ -5988,8 +6388,8 @@ const server = http.createServer(async (req, res) => {
             songMeta = subRes?.song || null;
             const freshRel = songMeta?.path;
             if (freshRel) {
-              const candidate = path.resolve(musicRoot, String(freshRel).replace(/^[/\\]+/, ''));
-              if (candidate.startsWith(musicRoot + path.sep) && fs.existsSync(candidate)) {
+              const candidate = resolveLibraryTrackPath({ path: freshRel }, musicRoot);
+              if (candidate && fs.existsSync(candidate)) {
                 targetPath = candidate;
               }
             }
@@ -5998,8 +6398,8 @@ const server = http.createServer(async (req, res) => {
             const found = nasTracks.find((t) => t.id === trackId);
             if (found) songMeta = songMeta || found;
             if (found?.path) {
-              const candidate = path.resolve(musicRoot, String(found.path).replace(/^[/\\]+/, ''));
-              if (candidate.startsWith(musicRoot + path.sep) && fs.existsSync(candidate)) {
+              const candidate = resolveLibraryTrackPath({ path: found.path }, musicRoot);
+              if (candidate && fs.existsSync(candidate)) {
                 targetPath = candidate;
               }
             }
@@ -6282,6 +6682,12 @@ const server = http.createServer(async (req, res) => {
       }
 
       const seedId = bodyData.currentTrackId || bodyData.seedTrackId || reqUrl.searchParams.get('seedTrackId');
+      const anchorSeedId = bodyData.anchorSeedId || reqUrl.searchParams.get('anchorSeedId') || seedId || null;
+      const sessionId = String(bodyData.sessionId || reqUrl.searchParams.get('sessionId') || '').trim().slice(0, 128) || null;
+      const autoplaySession = sessionId ? getAutoplaySession(sessionId) : null;
+      const isReplenish = bodyData.isReplenish === true || reqUrl.searchParams.get('isReplenish') === 'true';
+      const rawSlotOffset = bodyData.slotOffset ?? bodyData.queuePosition ?? reqUrl.searchParams.get('slotOffset');
+      const slotOffset = Number.isFinite(Number(rawSlotOffset)) ? Math.max(0, Math.round(Number(rawSlotOffset))) : 0;
       const recentHistory = Array.isArray(bodyData.recentHistoryTrackIds) ? bodyData.recentHistoryTrackIds : [];
       const count = parseInt(bodyData.count || reqUrl.searchParams.get('count') || '30', 10);
       const enableDisc = bodyData.enableDiscovery !== undefined
@@ -6293,6 +6699,11 @@ const server = http.createServer(async (req, res) => {
         ...(reqUrl.searchParams.get('excludeIds') || '').split(',').filter(Boolean)
       ];
       const excludeIds = new Set(excludeList);
+      if (autoplaySession) {
+        for (const sid of autoplaySession.ids) excludeIds.add(String(sid));
+      }
+      // Never let the current seed be excluded by the session mirror (it may be the anchor itself).
+      if (seedId) excludeIds.delete(String(seedId));
 
       let seedSong = null;
       if (seedId) {
@@ -6356,19 +6767,48 @@ const server = http.createServer(async (req, res) => {
       const discoveryContext = {
         isSkip: Boolean(bodyData.isSkip || reqUrl.searchParams.get('isSkip') === 'true'),
         isPrefetch: Boolean(bodyData.isPrefetch || reqUrl.searchParams.get('isPrefetch') === 'true'),
+        isReplenish,
+        slotOffset,
         playbackProgress: rawProgress !== undefined && rawProgress !== null && rawProgress !== ''
           ? Number(rawProgress)
           : null,
       };
+      // Infinite queue replenish: keep hop/veto/context locks and cadence phase anchored to original seed.
+      let anchorSeedSong = null;
+      if (anchorSeedId) {
+        anchorSeedSong = nasTracks.find((t) => String(t.id) === String(anchorSeedId)) || null;
+        if (!anchorSeedSong && String(anchorSeedId) === String(seedSong?.id)) anchorSeedSong = seedSong;
+      }
+      if (!anchorSeedSong) anchorSeedSong = seedSong;
 
       // Increment organic user taste profile on manually played seed tracks
       if (clientUser && seedSong && !bodyData.isAutoplay && !bodyData.currentTrack?.isAutoplay) {
         recordUserListen(clientUser, seedSong, true);
       }
 
-      const queue = await generateAutoplayQueue(seedSong, count, excludeIds, enableDisc, recentHistory, trajectoryMode, clientUser, discoveryContext);
+      const rawQueue = await generateAutoplayQueue(seedSong, count, excludeIds, enableDisc, recentHistory, trajectoryMode, clientUser, discoveryContext, anchorSeedSong, { anchorSeedId, isReplenish, slotOffset });
+      // 100% session anti-repeat: filter by both ID and normalized artist::title key.
+      const seenBatchIds = new Set();
+      const seenBatchKeys = new Set();
+      const queue = (rawQueue || []).filter((t) => {
+        if (!t) return false;
+        const tid = String(t.id || '');
+        if (autoplaySession && autoplaySession.ids.has(tid)) return false;
+        const key = sessionTrackKey(t);
+        if (autoplaySession && key && autoplaySession.keys.has(key)) return false;
+        if (tid && seenBatchIds.has(tid)) return false;
+        if (key && seenBatchKeys.has(key)) return false;
+        if (tid) seenBatchIds.add(tid);
+        if (key) seenBatchKeys.add(key);
+        return true;
+      });
+      if (autoplaySession) registerAutoplaySessionTracks(autoplaySession, queue);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ seed: seedSong, queue, count: queue.length }));
+      res.end(JSON.stringify({ seed: seedSong, anchorSeedId: anchorSeedSong?.id || seedSong.id, sessionId, isReplenish, queue, count: queue.length }));
+      // External Discovery cache refresh runs AFTER the response (never blocks queue latency).
+      if (enableDisc && !isReplenish && trajectoryMode !== 'deep_vault') {
+        warmDiscoveryCacheInBackground(seedSong);
+      }
       return;
     }
 
@@ -7872,6 +8312,7 @@ const server = http.createServer(async (req, res) => {
 function ensureTrackCataloger() {
   if (!trackCataloger) {
     trackCataloger = new TrackCataloger({
+      dataDir: DATA_DIR,
       lastFmApiKey: LASTFM_API_KEY,
       artistTagCache,
       trackTagCache,
@@ -7879,9 +8320,23 @@ function ensureTrackCataloger() {
       detectLegacyScene: detectSceneLanguage,
       isLastFmBlocked,
       handleLastFmApiError,
+      activeSchemaVersion: engineConfig.getEffectiveConfig().passportSchemaVersion,
+      discogsToken: engineConfig.getEffectiveConfig().discogsToken || '',
     });
   }
+  if (audioDspService) audioDspService.cataloger = trackCataloger;
   return trackCataloger;
+}
+
+function ensureAudioDspService() {
+  if (!audioDspService) {
+    audioDspService = new LocalAudioDspService({
+      musicRoot: process.env.MUSIC_LIBRARY_PATH || '/music',
+      cataloger: ensureTrackCataloger(),
+      getTracks: () => nasTracks,
+    });
+  }
+  return audioDspService;
 }
 
 server.listen(PORT, '0.0.0.0', () => {
@@ -7905,6 +8360,9 @@ server.listen(PORT, '0.0.0.0', () => {
     cat.fastCatalogAll(nasTracks);
     setTimeout(() => { warmupTrackVectors().catch(() => {}); }, 8000);
     setTimeout(() => { cat.runBackgroundDeepCatalog(nasTracks, 600).catch(() => {}); }, 5000);
+    if (process.env.TAKTIS_DSP_AUTOSTART !== 'false') {
+      setTimeout(() => { ensureAudioDspService().start(); }, 12000).unref();
+    }
   });
   setInterval(() => {
     const c = ensureTrackCataloger();
