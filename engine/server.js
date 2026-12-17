@@ -5387,7 +5387,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({
         ok: true,
         system: {
-          version: '3.0.0',
+          version: '4.0.0',
           port: PORT,
           uptime: Math.round(process.uptime()),
           dataDir: DATA_DIR,
@@ -5703,7 +5703,7 @@ const server = http.createServer(async (req, res) => {
         JSON.stringify({
           status: 'ok',
           service: 'Taktis Engine',
-          version: '3.0.0',
+          version: '4.0.0',
           uptime: Math.round(process.uptime()),
           externalDiscoveryEnabled: Boolean(REMOTE_PROXY_URL),
           nasTracksIndexed: nasTracks.length,
@@ -5724,7 +5724,7 @@ const server = http.createServer(async (req, res) => {
           lastSync: lastSyncTime ? new Date(lastSyncTime).toISOString() : null,
           discoveryCache: discoveryCache.getStats(),
           discoveryGuard: discoveryGuard.getDiagnostics().config,
-          engine: 'Taktis Engine 3.0 — 3D Micro-Genre Matrix Walk + Per-Track 4-Genre Passports',
+          engine: 'Taktis Engine 4.0.0 — 3D Micro-Genre Matrix Walk + Per-Track 4-Genre Passports',
         })
       );
       return;
@@ -5803,7 +5803,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.writeHead(200);
       res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta http-equiv="refresh" content="5"><title>Taktis Engine 3.0 — 4-Genre Cataloger</title>
+        <meta http-equiv="refresh" content="5"><title>Taktis Engine 4.0.0 — 4-Genre Cataloger</title>
         <style>
           body{background:#0E1015;color:#E5E7EB;font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}
           .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -5825,7 +5825,7 @@ const server = http.createServer(async (req, res) => {
         </style></head><body>
         <div class="head">
           <div>
-            <h1 id="catTitle">Taktis Engine 3.0 — 4-Genre Cataloging Progress</h1>
+            <h1 id="catTitle">Taktis Engine 4.0.0 — 4-Genre Cataloging Progress</h1>
             <div class="sub" id="catSub">Auto-refresh every 5 seconds • Status: <b>${statusText}</b> ${isDone ? '✅ COMPLETED!' : `• Estimated time left: ~${s.estimatedMinutesLeft} min`}</div>
           </div>
           <select id="catLang" class="lang" aria-label="Language"><option value="en">EN</option><option value="it">IT</option></select>
@@ -5854,8 +5854,8 @@ const server = http.createServer(async (req, res) => {
             sel.value=lang;
             function apply(l){
               if(l!=='it')return;
-              document.title='Taktis Engine 3.0 — Catalogatore 4-Generi';
-              document.getElementById('catTitle').textContent='Taktis Engine 3.0 — Avanzamento Catalogazione 4-Generi';
+              document.title='Taktis Engine 4.0.0 — Catalogatore 4-Generi';
+              document.getElementById('catTitle').textContent='Taktis Engine 4.0.0 — Avanzamento Catalogazione 4-Generi';
               document.getElementById('catSub').innerHTML='Aggiornamento automatico ogni 5 secondi • Stato: <b>${statusText}</b> ${isDone ? '✅ COMPLETATO!' : `• Tempo stimato residuo: ~${s.estimatedMinutesLeft} min`}';
               document.getElementById('catDeep').textContent='Arricchimento profondo (Last.fm + Deezer + MusicBrainz)';
               document.getElementById('stPassports').textContent='Passaporti 4-Generi attivi';
@@ -7885,7 +7885,7 @@ function ensureTrackCataloger() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🎵 [Taktis Engine 3.0] Server running on port ${PORT} (${genreMatrix3D.ALL_GENRE_IDS.length} 3D micro-genres loaded)`);
+  console.log(`🎵 [Taktis Engine 4.0.0] Server running on port ${PORT} (${genreMatrix3D.ALL_GENRE_IDS.length} 3D micro-genres loaded)`);
   console.log(`🔗 Navidrome: ${NAVIDROME_URL}${REMOTE_PROXY_URL ? ` | Remote Proxy: ${REMOTE_PROXY_URL}` : ''}`);
   loadDynamicArtistClusters();
   loadArtistTagCache();

@@ -25,6 +25,15 @@ mobile/android/keystore.properties
 state/
 engine/state/
 engine/track_passports.json
+engine/discovery_cache.json
+discovery_cache.json
+*.meta.json
+resynth_micro2.js
+*.bak
+*.backup
+spotify_reference_queues.*
+spotify_personal_queues.*
+spotify_queue_bridge.js
 engine/artist_countries.json
 engine/user_profile*.json
 engine/data/*

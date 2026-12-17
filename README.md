@@ -139,3 +139,12 @@ For platform-specific guides (**CasaOS**, **ZimaOS**, **Portainer**, **Unraid**,
   - **Open-Source (Apache 2.0):** **Taktis Engine (`engine/`)**, **Docker stack (`docker-compose.yml`)**, and **Documentation (`docs/`)** are open-source under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party attributions.
   - **Closed-Source Official Binaries:** **Taktis Mobile (Android / Android Auto)** and **Taktis Web Client (`taktis-web`)** are proprietary and distributed exclusively as official compiled binaries (signed APK with SHA-256 checksums via [GitHub Releases](https://github.com/Mario-jpeg/taktis/releases) — Obtainium-compatible — and prebuilt Docker image `ghcr.io/mario-jpeg/taktis-web:latest` on GHCR). Keeping the clients closed-source protects official signed builds from unauthorized clones while keeping the recommendation engine, metadata pipeline, and Docker stack 100% auditable under Apache 2.0.
   - **BYOS Disclaimer:** Taktis does not host, provide, or distribute any audio files. Users are solely responsible for the self-hosted media servers and local libraries they connect.
+
+## Known Issues (`4.0.0`, rinviati a `4.0.1`)
+
+- **Fallback `?q=reggaeton` su scene piccole:** sulle scene con pochi brani, il fallback testuale di Deezer può pescare brani da compilation/kids.
+- **Assenza header `Accept-Language` su Deezer:** alcuni titoli Discovery arrivano localizzati nella lingua dell'IP (es. francese).
+- **Falsi `scene=latin` / brani ponte:** alcuni brani ponte (es. *212*, *Je So' Pazzo*) vengono classificati erroneamente in `scene=latin` o su quartetti generici (`alt-rock/indie-pop`, `hip-hop-classic/jazz-rap`).
+- **Fallback oltre `maxDiscPerArtist`:** in alcuni casi il fallback può superare il limite `maxDiscPerArtist` in Discovery.
+- **Passaporti orfani:** i passaporti orfani (es. 10 tracce rimosse) non vengono potati automaticamente durante delete/sync dal NAS.
+- **`source` non persistito:** il campo `source` non viene persistito in `discovery_cache.json`.
