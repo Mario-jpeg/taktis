@@ -55,6 +55,11 @@ const {
 } = require('./metadata_sources');
 
 const DATA_DIR = process.env.DATA_DIR || __dirname;
+const DEEZER_HEADERS = Object.freeze({
+  'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0',
+  'Accept-Language': process.env.TAKTIS_DEEZER_LANG || 'en-US,en;q=0.9',
+  Accept: 'application/json',
+});
 const PASSPORTS_FILE = path.join(DATA_DIR, 'track_passports.json');
 const ARTIST_COUNTRY_FILE = path.join(DATA_DIR, 'artist_country_cache.json');
 const PASSPORT_OVERRIDES_FILE = path.join(DATA_DIR, 'passport_overrides.json');
@@ -1044,6 +1049,33 @@ class TrackCataloger {
     }, 3000);
   }
 
+  removePassport(trackId) {
+    const id = String(trackId || '').trim();
+    if (!id || !this.passports.has(id)) return false;
+    this.passports.delete(id);
+    this.manualOverrides.delete(id);
+    this.scheduleSavePassports(true);
+    return true;
+  }
+
+  pruneOrphanPassports(validTrackIds) {
+    if (!validTrackIds || typeof validTrackIds.has !== 'function' || validTrackIds.size === 0) return 0;
+    let removed = 0;
+    for (const id of [...this.passports.keys()]) {
+      if (/^(ext-|external-|yt-|disc-|mb-)/.test(id)) continue;
+      if (!validTrackIds.has(String(id))) {
+        this.passports.delete(id);
+        removed++;
+      }
+    }
+    if (removed > 0) {
+      this._italianArtistIndex = null;
+      this.scheduleSavePassports(true);
+      console.log(`[Cataloger] Pruned ${removed} orphan passport(s) no longer present on NAS.`);
+    }
+    return removed;
+  }
+
   scheduleSaveCountries() {
     if (this._countrySaveTimer) return;
     this._countrySaveTimer = setTimeout(() => {
@@ -1258,7 +1290,7 @@ class TrackCataloger {
     };
     const fetchJsonSafe = async (url, timeoutMs = 3000) => {
       try {
-        const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+        const r = await fetch(url, { headers: DEEZER_HEADERS, signal: AbortSignal.timeout(timeoutMs) });
         return r.ok ? await r.json().catch(() => null) : null;
       } catch {
         return null;
@@ -1521,11 +1553,14 @@ class TrackCataloger {
         return 'italian';
       }
     }
+    const optVocalLangEarly = String(opts.vocalLanguage || song.vocalLanguage || '').toLowerCase().trim();
+    const latinPrimaryEarly = ['reggaeton', 'latin-pop', 'latin-trap', 'salsa', 'bachata', 'salsa-bachata', 'cumbia', 'bossa-nova', 'latin-jazz', 'mpb', 'flamenco'].includes(genres4[0] || '');
+    const explicitNonSpanishLangEarly = ['en', 'fr', 'de', 'ja', 'ko', 'it', 'ru', 'tr'].includes(optVocalLangEarly);
     if (typeof this.detectLegacyScene === 'function') {
       try {
         const legacy = this.detectLegacyScene(song, []);
         if (legacy === 'LANG_IT') return 'italian';
-        if (legacy === 'LANG_ES' && !NON_LATIN_COUNTRIES.has(cc)) return 'latin';
+        if (legacy === 'LANG_ES' && !NON_LATIN_COUNTRIES.has(cc) && (!explicitNonSpanishLangEarly || latinPrimaryEarly)) return 'latin';
         if (legacy === 'LANG_KR') return 'kpop';
         if (legacy === 'LANG_JP') return 'jpop';
       } catch {}
@@ -1544,15 +1579,22 @@ class TrackCataloger {
     const latinCountry = ['ES', 'MX', 'CO', 'PR', 'AR', 'BR', 'CL', 'CU', 'DO', 'VE', 'PE', 'UY'].includes(cc);
     const knownNonLatinCountry = Boolean(cc) && !latinCountry;
     const explicitSpanish = opts.vocalLanguage === 'es' || song.vocalLanguage === 'es';
-    const hasLatinGenre = gSet.has('reggaeton') || gSet.has('latin-pop') || gSet.has('latin-trap') || gSet.has('salsa') || gSet.has('bachata');
-    const latinGenrePrimary = ['reggaeton', 'latin-pop', 'latin-trap', 'salsa', 'bachata'].includes(genres4[0] || '');
+    const explicitNonSpanish = ['en', 'fr', 'de', 'ja', 'ko', 'it', 'ru', 'tr'].includes(String(opts.vocalLanguage || song.vocalLanguage || '').toLowerCase().trim());
+    const hasLatinGenre = gSet.has('reggaeton') || gSet.has('latin-pop') || gSet.has('latin-trap') || gSet.has('salsa') || gSet.has('bachata') || gSet.has('salsa-bachata');
+    const latinGenrePrimary = ['reggaeton', 'latin-pop', 'latin-trap', 'salsa', 'bachata', 'salsa-bachata', 'cumbia', 'bossa-nova', 'mpb', 'flamenco'].includes(genres4[0] || '');
     const conflictingPopGenre = genres4.slice(0, 2).some((g) => ['hyperpop', 'electropop', 'dance-pop', 'mainstream-pop', 'alt-pop', 'indie-pop', 'pop-rock', 'alt-rock'].includes(g));
-    const strongLatinIdentity = latinCountry || explicitSpanish || (!knownNonLatinCountry && SPANISH_LATIN_MARKERS.test(artistAndId3));
-    // Guard: do not flip a known non-Latin country artist (e.g. US pop/hyperpop) to 'latin' from an artist-level genre tag.
+    const nonLatinRockOrElectroPrimary = ['classic-rock', 'pop-rock', 'soft-rock', 'alt-rock', 'indie-rock', 'hard-rock', 'heavy-metal', 'synth-pop', 'electropop', 'indietronica', 'new-wave', 'mainstream-pop', 'dance-pop', 'alt-pop', 'indie-pop', 'folk', 'singer-songwriter', 'hip-hop-classic', 'hip-hop-modern', 'jazz-rap', 'hardcore-punk', 'classical', 'modern-classical'].includes(genres4[0] || '');
+    const id3HasLatin = SPANISH_LATIN_MARKERS.test(id3GenreStr);
+    const strongLatinIdentity =
+      explicitSpanish ||
+      (latinCountry && (!explicitNonSpanish || latinGenrePrimary || id3HasLatin)) ||
+      (!knownNonLatinCountry && id3HasLatin && !nonLatinRockOrElectroPrimary) ||
+      (!knownNonLatinCountry && !explicitNonSpanish && !nonLatinRockOrElectroPrimary && SPANISH_LATIN_MARKERS.test(artistAndId3));
+    // Guard: do not flip EN/FR or classic-rock/synth-pop/mainstream-pop tracks (Toto, P!nk, Tove Lo, HUGEL, Manuel) to 'latin' from noisy tags.
     if (
       strongLatinIdentity ||
-      (knownNonLatinCountry && latinGenrePrimary && !conflictingPopGenre) ||
-      (!knownNonLatinCountry && (SPANISH_LATIN_MARKERS.test(joined) || (hasLatinGenre && latinGenrePrimary && !/\b(pop|r&b|rnb|electro|electronica|indietronica|hip hop|rap|rock)\b/i.test(artistAndId3))))
+      (latinGenrePrimary && (!knownNonLatinCountry || !conflictingPopGenre)) ||
+      (!knownNonLatinCountry && !explicitNonSpanish && !nonLatinRockOrElectroPrimary && (SPANISH_LATIN_MARKERS.test(joined) || (hasLatinGenre && latinGenrePrimary && !/\b(pop|r&b|rnb|electro|electronica|indietronica|hip hop|rap|rock)\b/i.test(artistAndId3))))
     ) {
       return 'latin';
     }
@@ -1833,13 +1875,22 @@ class TrackCataloger {
       }
     }
 
-    // === STAGE 3: ARTIST-LEVEL FALLBACK (ONLY if Track + Album produced ZERO valid genres!) ===
+    // === STAGE 3: ARTIST-LEVEL FALLBACK / GENERIC-ALBUM REFINEMENT ===
+    // If Track + Album produced zero valid genres, use full artist fallback.
+    // If Album produced only generic macro tags (specificTagsSeen.size === 0), let specific artist micro-genres refine G1.
     if (!usedValidatedArtistInheritance && trackValidHits === 0 && albumValidHits === 0) {
       artistRawTags.slice(0, 10).forEach((tag, idx) => {
         const rankDecay = Math.max(0.35, 1.0 - idx * 0.09);
         if (addVote(tag, 1.15 * rankDecay, true)) artistValidHits++;
       });
       if (artistValidHits > 0) usedArtistFallbackOnly = true;
+    } else if (!usedValidatedArtistInheritance && trackValidHits === 0 && specificTagsSeen.size === 0 && artistRawTags.length > 0) {
+      artistRawTags.slice(0, 10).forEach((tag, idx) => {
+        const low = String(tag || '').toLowerCase().trim();
+        if (!low || isJunkRawTag(low) || GENERIC_BROAD_TAGS.has(low)) return;
+        const rankDecay = Math.max(0.45, 1.0 - idx * 0.09);
+        if (addVote(tag, 1.45 * rankDecay, false)) artistValidHits++;
+      });
     }
 
     // Featured artists: subtle nuance only if track has no specific genre yet
@@ -2502,6 +2553,57 @@ class TrackCataloger {
           existing.vocalLanguage = 'en';
           dirty = true;
         }
+        // Demote false scene='latin' passports on non-Spanish, non-Latin-genre tracks (Toto, P!nk, Tove Lo, HUGEL, Rosa Linn, etc.)
+        if (existing.scene === 'latin' && !this.manualOverrides.has(id)) {
+          const exLang = String(existing.vocalLanguage || '').toLowerCase().trim();
+          const exG1 = existing.genres?.[0] || '';
+          const exLatinG1 = ['reggaeton', 'latin-pop', 'latin-trap', 'salsa', 'bachata', 'salsa-bachata', 'cumbia', 'bossa-nova', 'latin-jazz', 'mpb', 'flamenco'].includes(exG1);
+          const exCountry = String(this.artistCountry.get(existingNormArtist) || this.artistMetaCache.get(existingNormArtist)?.country || '').toUpperCase();
+          const exIsLatinCountry = ['ES', 'MX', 'CO', 'PR', 'AR', 'BR', 'CL', 'CU', 'DO', 'VE', 'PE', 'UY'].includes(exCountry);
+          const exId3Str = `${existingCtxSong.genre || ''} ${(Array.isArray(existingCtxSong.genres) ? existingCtxSong.genres.map((g) => (typeof g === 'string' ? g : g?.name || '')).join(' ') : '')}`;
+          if (exLang !== 'es' && !exLatinG1 && !exIsLatinCountry && !SPANISH_LATIN_MARKERS.test(exId3Str)) {
+            const recheckedScene = this.detectScene(
+              existingCtxSong,
+              Array.isArray(existing.genres) ? existing.genres : [],
+              Array.isArray(existing.genres) ? existing.genres : [],
+              exCountry,
+              this.artistTagCache.get(existingNormArtist) || [],
+              { vocalLanguage: exLang || null }
+            );
+            if (recheckedScene !== 'latin') {
+              existing.scene = recheckedScene;
+              dirty = true;
+              lockHealed++;
+            }
+          }
+        }
+        // Heal Italian heritage/cantautorato tracks stuck on generic alt-rock (e.g. Pino Daniele - Je So' Pazzo) even on current schema
+        if (existing.scene === 'italian' && existing.genres?.[0] === 'alt-rock' && !this.manualOverrides.has(id)) {
+          const exArtTags = this.artistTagCache.get(existingNormArtist) || [];
+          const exId3 = `${existingCtxSong.genre || ''} ${(Array.isArray(existingCtxSong.genres) ? existingCtxSong.genres.map((g) => (typeof g === 'string' ? g : g?.name || '')).join(' ') : '')}`;
+          const exTagText = `${exArtTags.join(' ')} ${exId3}`.toLowerCase();
+          const exIsHeritageIt = /\b(pino daniele|lucio dalla|lucio battisti|francesco de gregori|fabrizio de andr|renato zero|adriano celentano|zucchero|ivano fossati|claudio baglioni|antonello venditti|edoardo bennato|rino gaetano|franco battiato|mango|mia martini|mina|ornella vanoni|fabio concato|sergio caputo|vinicio capossela|enzo avitabile|nu genea)\b/i.test(existingCtxSong.artist || '');
+          const exHasGenericOnly = Array.isArray(existing.metadataWarnings) && existing.metadataWarnings.includes('generic_tags_only');
+          const exExplicitRock = /\b(grunge|punk|metal|hardcore|stoner|shoegaze|post-punk|indie rock|hard rock)\b/i.test(exTagText);
+          if ((exIsHeritageIt || (exHasGenericOnly && !exExplicitRock))) {
+            const preservedIt = (Array.isArray(existing.genres) ? existing.genres : []).filter(
+              (g) => !['alt-rock', 'indie-rock', 'post-punk-revival', 'indie-pop', 'cantautorato', 'italian-pop'].includes(g)
+            );
+            const healedGenres = ['cantautorato', 'italian-pop', ...preservedIt];
+            if (!healedGenres.includes('singer-songwriter')) healedGenres.push('singer-songwriter');
+            if (!healedGenres.includes('blues')) healedGenres.push('blues');
+            existing.genres = healedGenres.slice(0, 4);
+            existing.primaryMacro = String(matrix.GENRE_NODES[existing.genres[0]]?.macro || matrix.GENRE_NODES[existing.genres[0]]?.family || 'italian');
+            if (Array.isArray(existing.metadataWarnings)) {
+              existing.metadataWarnings = existing.metadataWarnings.filter((w) => w !== 'generic_tags_only');
+            }
+            if (existing.confidence === 'medium' && (!existing.metadataWarnings || existing.metadataWarnings.length === 0)) {
+              existing.confidence = 'high';
+            }
+            dirty = true;
+            lockHealed++;
+          }
+        }
         const seasonalTitleExisting = detectSeasonalFromTitle(existing.title || song.title || '');
         if (seasonalTitleExisting && existing.seasonalLock !== seasonalTitleExisting) {
           existing.seasonalLock = seasonalTitleExisting;
@@ -2665,7 +2767,7 @@ class TrackCataloger {
         const q = encodeURIComponent(`artist:"${rawPrimary}" track:"${cleanTitle}"`);
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 3000);
-        const res = await fetch(`https://api.deezer.com/search?q=${q}&limit=1`, { signal: ctrl.signal })
+        const res = await fetch(`https://api.deezer.com/search?q=${q}&limit=1`, { headers: DEEZER_HEADERS, signal: ctrl.signal })
           .then((r) => (r.ok ? r.json() : null))
           .finally(() => clearTimeout(t));
         const hit = Array.isArray(res?.data) ? res.data[0] : null;
@@ -2674,7 +2776,7 @@ class TrackCataloger {
         if (hit.id && (!alreadyHasBpm || !alreadyHasYear)) {
           const ctrl2 = new AbortController();
           const t2 = setTimeout(() => ctrl2.abort(), 2500);
-          const detail = await fetch(`https://api.deezer.com/track/${hit.id}`, { signal: ctrl2.signal })
+          const detail = await fetch(`https://api.deezer.com/track/${hit.id}`, { headers: DEEZER_HEADERS, signal: ctrl2.signal })
             .then((r) => (r.ok ? r.json() : null))
             .finally(() => clearTimeout(t2));
           if (detail) {
@@ -2691,7 +2793,7 @@ class TrackCataloger {
           } else {
             const ctrl3 = new AbortController();
             const t3 = setTimeout(() => ctrl3.abort(), 2500);
-            const alb = await fetch(`https://api.deezer.com/album/${albId}`, { signal: ctrl3.signal })
+            const alb = await fetch(`https://api.deezer.com/album/${albId}`, { headers: DEEZER_HEADERS, signal: ctrl3.signal })
               .then((r) => (r.ok ? r.json() : null))
               .finally(() => clearTimeout(t3));
             const gArr = Array.isArray(alb?.genres?.data) ? alb.genres.data : [];
@@ -2717,20 +2819,48 @@ class TrackCataloger {
             const ctrl = new AbortController();
             const t = setTimeout(() => ctrl.abort(), 3500);
             const aRes = await fetch(
-              `https://musicbrainz.org/ws/2/artist/?query=artist:${encodeURIComponent(`"${rawPrimary}"`)}&limit=1&fmt=json`,
+              `https://musicbrainz.org/ws/2/artist/?query=artist:${encodeURIComponent(`"${rawPrimary}"`)}&limit=5&fmt=json`,
               { headers, signal: ctrl.signal }
             ).then((r) => (r.ok ? r.json() : null)).finally(() => clearTimeout(t));
-            const firstArt = Array.isArray(aRes?.artists) ? aRes.artists[0] : null;
+            const mbArtists = (Array.isArray(aRes?.artists) ? aRes.artists : [])
+              .filter((a) => a && isMatchingArtistName(normPrimary, a.name || ''));
+            const knownHintText = [...signals.deezerGenres, ...signals.lastFmTrackTags, String(song.genre || '')].join(' ').toLowerCase();
+            const knownHintSlugs = new Set(
+              [...signals.deezerGenres, ...signals.lastFmTrackTags, ...(song.genre ? String(song.genre).split(/[,;\/|]+/) : [])]
+                .map((x) => matrix.normalizeRawTagToGenre(String(x || '').toLowerCase().trim()))
+                .filter(Boolean)
+            );
+            const scoreMbArtist = (a) => {
+              let sc = Number(a.score || 0) * 0.5;
+              const exactName = normStr(a.name || '') === normStr(rawPrimary);
+              if (exactName) sc += 30;
+              const tags = Array.isArray(a.tags) ? a.tags : [];
+              sc += Math.min(20, tags.length * 4);
+              let tagOverlap = 0;
+              for (const tg of tags) {
+                const tn = String(tg?.name || '').toLowerCase().trim();
+                const slug = matrix.normalizeRawTagToGenre(tn);
+                if (slug && knownHintSlugs.has(slug)) tagOverlap++;
+                else if (tn && knownHintText.includes(tn)) tagOverlap++;
+              }
+              sc += tagOverlap * 35;
+              return { sc, tagOverlap, exactName };
+            };
+            mbArtists.sort((a, b) => scoreMbArtist(b).sc - scoreMbArtist(a).sc);
+            const firstArt = mbArtists[0] || null;
+            const exactHomonyms = mbArtists.filter((a) => normStr(a.name || '') === normStr(rawPrimary));
+            const distinctCountries = new Set(exactHomonyms.map((a) => String(a.country || a.area?.['iso-3166-1-codes']?.[0] || '').toUpperCase()).filter(Boolean));
+            const ambiguousHomonym = distinctCountries.size > 1 && firstArt && scoreMbArtist(firstArt).tagOverlap === 0;
             if (firstArt && isMatchingArtistName(normPrimary, firstArt.name || '')) {
-              const countryRaw = firstArt.country || firstArt.area?.['iso-3166-1-codes']?.[0] || 'UNKNOWN';
+              const countryRaw = ambiguousHomonym ? '' : (firstArt.country || firstArt.area?.['iso-3166-1-codes']?.[0] || 'UNKNOWN');
               const country = countryRaw === 'UNKNOWN' ? '' : String(countryRaw).toUpperCase();
-              const artTags = Array.isArray(firstArt.tags)
+              const artTags = ambiguousHomonym ? [] : (Array.isArray(firstArt.tags)
                 ? firstArt.tags
                     .filter((x) => (x.count || 0) >= 1 && x.name)
                     .sort((a, b) => (b.count || 0) - (a.count || 0))
                     .slice(0, 5)
                     .map((x) => String(x.name).toLowerCase())
-                : [];
+                : []);
               if (country) {
                 this.artistCountry.set(normPrimary, country);
                 this.scheduleSaveCountries();

@@ -23,7 +23,8 @@ const matrix = require('./genre_matrix_3d');
 const DEFAULT_CACHE_MAX_MB = 4096; // 4 GB (recommended range 3-5 GB)
 const DEFAULT_TTL_HOURS = 72;
 const DEFAULT_QUICK_SKIP_SEC = 30;
-const CATALOG_SCHEMA_VERSION = 12;
+const CATALOG_SCHEMA_VERSION = 13;
+const CACHE_JUNK_FALLBACK_RE = /\b(biper|y\s+sus\s+amigos|reggaetones|regueton\s+viejo|rap\s+sin\s+coro|karaoke|backing\s+track|pistas|lullaby|kids?|children|infantil|nursery|workout|fitness|zumba|various\s+artists|megamix)\b/i;
 
 function atomicWriteJsonSync(filePath, data) {
   const dir = path.dirname(filePath);
@@ -224,6 +225,7 @@ class DiscoveryCache {
       genres: [...entry.genres],
       coords: [...entry.coords],
       scene: entry.scene || 'global',
+      source: entry.source || 'deezer',
       isDiscovery: true,
       fromDiscoveryCache: true,
       promoteToNas: Boolean(entry.promoteToNas),
@@ -300,6 +302,7 @@ class DiscoveryCache {
     for (const entry of this.entries.values()) {
       if (excludeKeys.has(entry.key) || excludeKeys.has(String(entry.id))) continue;
       if ((Number(entry.catalogSchemaVersion) || 0) < CATALOG_SCHEMA_VERSION) continue;
+      if (CACHE_JUNK_FALLBACK_RE.test(`${entry.artist || ''} ${entry.title || ''} ${entry.album || ''}`)) continue;
       if (entry.fileName) {
         const safePath = this.resolveSafeCachePath(entry.fileName);
         if (!safePath || !fs.existsSync(safePath)) continue;
@@ -416,6 +419,7 @@ class DiscoveryCache {
         genres,
         coords,
         scene: track.scene || prev?.scene || 'global',
+        source: track.source || prev?.source || 'deezer',
         coverArt: track.coverArt || mbMeta?.coverArt || trackId,
         cachedAt: Date.now(),
       };
@@ -443,6 +447,7 @@ class DiscoveryCache {
       genres,
       coords,
       scene: track.scene || prev?.scene || 'global',
+      source: track.source || prev?.source || 'deezer',
       catalogSchemaVersion: CATALOG_SCHEMA_VERSION,
       fileName,
       sizeBytes,

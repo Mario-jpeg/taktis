@@ -154,6 +154,17 @@ function getPassportLanguage(passport) {
   return String(passport?.vocalLanguage || '').toLowerCase().trim();
 }
 
+const LATIN_BRIDGE_POP_GENRES = new Set([
+  'dance-pop', 'mainstream-pop', 'electropop', 'synth-pop', 'disco-pop', 'pop-rock', 'club-pop',
+]);
+
+function isLatinEnglishBridgeSeed(passport) {
+  if (!passport || getEffectiveScene(passport) !== 'latin') return false;
+  if (getPassportLanguage(passport) !== 'en') return false;
+  const genres = Array.isArray(passport.genres) ? passport.genres : [];
+  return genres.some((g) => LATIN_BRIDGE_POP_GENRES.has(g));
+}
+
 function collectStrictCandidateMacros(candidatePassport, candidateTrack) {
   const macros = [];
   const add = (token) => {
@@ -604,7 +615,10 @@ function buildDiscoveryCandidatePool({
     if (candCtx.halloween && !HALLOWEEN_CONTEXT_RE.test(`${seedP?.artist || ''} ${seedP?.title || ''}`)) return;
     // Enforce closed scene/language continuity in discovery pool (Italian is closed in both directions)
     if (isSceneOrLanguageVetoStrict(seedP, anchorP, candP, pseudoSong)) return;
-    if (seedP?.scene === 'latin' && candP.scene !== 'latin') return;
+    const latinBridgeAllowed = isLatinEnglishBridgeSeed(seedP) || isLatinEnglishBridgeSeed(anchorP);
+    if (seedP?.scene === 'latin' && candP.scene !== 'latin') {
+      if (!(latinBridgeAllowed && candP.scene === 'global')) return;
+    }
 
     const seedMatch = matrix.computeFourGenreMatch(seedP.genres, candP.genres, seedP.coords, candP.coords);
     if (seedMatch.score < 0.42 && (meta.match || 0) < 0.78) return;
@@ -715,17 +729,28 @@ function selectMatrixDiscoveryCandidateSync({
     if (lastSlot !== undefined && (currentSlot - lastSlot) < minPeerDelta) continue;
     const artistPlays = artistUsage ? (artistUsage.get(cand.artKey) || 0) : (discoveryArtistUsage.get(cand.cArt) || 0);
     const discArtistPlays = discoveryArtistUsage.get(cand.cArt) || discoveryArtistUsage.get(cand.artKey) || 0;
+    const seedKeyNorm = normalizeArtistKey(seedP?.primaryArtist || seedP?.artist || '');
+    const isSeedArtistCand = Boolean(seedKeyNorm && cand.artKey === seedKeyNorm);
     const artistLimit = typeof getArtistLimit === 'function'
       ? Math.max(1, Number(getArtistLimit(cand.artKey, currentSlot)) || maxDiscPerArtist)
       : maxDiscPerArtist;
-    const artistOverLimit = discArtistPlays >= maxDiscPerArtist || artistPlays >= artistLimit;
+    const hardDiscCap = Math.max(2, maxDiscPerArtist + 1);
+    const hardTotalCap = isSeedArtistCand ? Math.max(artistLimit, 2) : 2;
+    if (discArtistPlays >= hardDiscCap || artistPlays >= hardTotalCap) continue;
+    const artistOverLimit = discArtistPlays >= maxDiscPerArtist || artistPlays >= (isSeedArtistCand ? artistLimit : 1);
 
     const candP = cand.passport;
     const cursorMatch = matrix.computeFourGenreMatch(cursorGenres, candP.genres, cursorCoords, candP.coords);
     const matrixScore = 0.60 * cursorMatch.score + 0.40 * cand.seedMatch.score;
-    const discHop = seedP?.genres?.[0] && candP?.genres?.[0]
+    const discLatinBridge = isLatinEnglishBridgeSeed(seedP) || isLatinEnglishBridgeSeed(anchorP);
+    const discBridgeGenre = discLatinBridge ? ((seedP?.genres || []).find((g) => LATIN_BRIDGE_POP_GENRES.has(g)) || 'dance-pop') : null;
+    let discHop = seedP?.genres?.[0] && candP?.genres?.[0]
       ? matrix.getGenreHopDistance(seedP.genres[0], candP.genres[0])
       : 99;
+    if (discBridgeGenre && candP?.genres?.[0]) {
+      const bHop = matrix.getGenreHopDistance(discBridgeGenre, candP.genres[0]);
+      if (bHop < discHop) discHop = bHop;
+    }
     if (discHop > 2) continue;
 
     let rhythmScore = 0.85;
@@ -739,6 +764,8 @@ function selectMatrixDiscoveryCandidateSync({
       sceneFactor = candP.scene === 'italian' ? 1.0 : 0.15;
     } else if (seedP.scene === 'global') {
       sceneFactor = candP.scene === 'global' ? 1.0 : (matrixScore >= 0.72 ? 0.65 : 0.25);
+    } else if (seedP.scene === 'latin' && discLatinBridge && candP.scene === 'global') {
+      sceneFactor = 0.94;
     } else {
       sceneFactor = candP.scene === seedP.scene ? 1.0 : 0.35;
     }
@@ -962,6 +989,10 @@ async function generateMatrixQueue(params) {
     historyOrderMap.set(String(mergedRecentHistory[i]), i);
   }
   const anchorGenre = macroAnchorGenre;
+  const seedIsLatinBridge = isLatinEnglishBridgeSeed(seedP) || isLatinEnglishBridgeSeed(anchorP);
+  const latinBridgePopGenre = seedIsLatinBridge
+    ? ((seedP.genres || []).find((g) => LATIN_BRIDGE_POP_GENRES.has(g)) || 'dance-pop')
+    : null;
   const nasSigSet = new Set();
   const seedCadencePool = [];
   const nasTitleArtists = new Map(); // canonicalTitleKey -> Set(primaryArtistNorm) for cover-band dedup
@@ -1110,7 +1141,11 @@ async function generateMatrixQueue(params) {
     item.dossierSignal = computeDossierTieBreaker(activeUserProfile, maturity, item);
 
     const candG1 = candP.genres[0] || '';
-    const hopFromAnchor = anchorGenre && candG1 ? matrix.getGenreHopDistance(anchorGenre, candG1) : 99;
+    let hopFromAnchor = anchorGenre && candG1 ? matrix.getGenreHopDistance(anchorGenre, candG1) : 99;
+    if (latinBridgePopGenre && candG1) {
+      const bridgeHop = matrix.getGenreHopDistance(latinBridgePopGenre, candG1);
+      if (bridgeHop < hopFromAnchor) hopFromAnchor = bridgeHop;
+    }
     item.hopFromAnchor = hopFromAnchor;
     // Strict 2-hop drift anchor relative to the original seed's primary genre (NO Hop=3 bleed!)
     const withinAreaDrift = hopFromAnchor <= driftLimitHops;
@@ -1147,13 +1182,28 @@ async function generateMatrixQueue(params) {
 
     // NAS quality floor: block low-affinity/foreign-genre filler before it can enter the candidate pool.
     const candSceneQuality = String(candP.scene || 'global').toLowerCase();
-    if (seedP.scene === 'latin' && candSceneQuality !== 'latin' && !sameContextualTheme) continue;
+    if (seedP.scene === 'latin' && candSceneQuality !== 'latin' && !sameContextualTheme) {
+      if (!(seedIsLatinBridge && candSceneQuality === 'global')) continue;
+    }
     if (
       isClassicPre2000Seed &&
       !item.isSameArtist &&
       !sameContextualTheme &&
       item.year > 1950 &&
       Math.abs(item.year - effectiveSeedYear) > eraWindowYears + 8
+    ) {
+      continue;
+    }
+    if (
+      effectiveSeedYear >= 2008 &&
+      !seedIsRemasteredClassic &&
+      !item.isSameArtist &&
+      !sameContextualTheme &&
+      !hasExactTrack &&
+      item.affMatch < 0.35 &&
+      item.coocWeight < 0.35 &&
+      item.year > 1950 &&
+      item.year < effectiveSeedYear - (eraWindowYears + 12)
     ) {
       continue;
     }
@@ -1281,7 +1331,9 @@ async function generateMatrixQueue(params) {
     if (!candP) return false;
     const cScene = String(candP.scene || 'global').toLowerCase();
     if (seedP.scene === 'italian' && cScene !== 'italian') return false;
-    if (seedP.scene === 'latin' && cScene !== 'latin') return false;
+    if (seedP.scene === 'latin' && cScene !== 'latin') {
+      if (!((isLatinEnglishBridgeSeed(seedP) || isLatinEnglishBridgeSeed(anchorP)) && cScene === 'global')) return false;
+    }
     if (seedP.scene === 'french' && cScene !== 'french') return false;
     if (seedP.scene === 'global') {
       if (['italian', 'kpop', 'jpop', 'french', 'nordic', 'german', 'slavic', 'turkish'].includes(cScene)) return false;
@@ -1649,6 +1701,7 @@ async function generateMatrixQueue(params) {
         else sceneFactor = 0.18;
       } else if (seedP.scene === 'latin' || anchorScene === 'latin') {
         if (candP.scene === 'latin') sceneFactor = 1.0;
+        else if (seedIsLatinBridge && candP.scene === 'global') sceneFactor = 0.94;
         else sceneFactor = sceneLock?.floor || 0.74;
       } else if (seedP.scene === 'global') {
         if (candP.scene === 'global') sceneFactor = 1.0;
@@ -1689,8 +1742,17 @@ async function generateMatrixQueue(params) {
           continue;
         }
       }
-      if (energyGap > 0.38 && !item.hasExactTrack) {
-        score -= 0.22;
+      if (
+        seedEnergy <= 0.48 &&
+        candEnergyEff >= 0.72 &&
+        energyGap >= 0.30 &&
+        !item.hasExactTrack &&
+        !(seedIsHoliday || seedIsChildren || seedHasComedy)
+      ) {
+        continue;
+      }
+      if (energyGap > 0.36 && !item.hasExactTrack) {
+        score -= 0.26;
       }
       if (
         !seedAllowsSoftTitle &&
@@ -1838,6 +1900,8 @@ async function generateMatrixQueue(params) {
       if (!seedAllowsCoverOrOst && hTit && hTit.length >= 4 && nasTitleArtists.has(hTit) && !nasTitleArtists.get(hTit).has(hArt)) continue;
       if (!seedAllowsCoverOrOst && hDedupTit && hDedupTit.length >= 4 && nasTitleArtists.has(hDedupTit) && !nasTitleArtists.get(hDedupTit).has(hArtKey)) continue;
       if ((discoveryArtistUsage.get(hArt) || 0) >= maxDiscPerArtist) continue;
+      if (hArtKey !== seedArtKey && (artistUsage.get(hArtKey) || 0) >= 1) continue;
+      if ((artistUsage.get(hArtKey) || 0) >= getDiscoveryArtistLimit(hArtKey, currentSlot)) continue;
       const lastSlot = lastPlayedAtSlot.get(hArtKey);
       if (lastSlot !== undefined && (currentSlot - lastSlot) < minDelta) continue;
       const hp = cataloger.getPassport(h);
@@ -1853,7 +1917,9 @@ async function generateMatrixQueue(params) {
       const hSceneObj = { scene: hScene, vocalLanguage: hp?.vocalLanguage || h.vocalLanguage || '' };
       if (isSceneOrLanguageVetoStrict(seedP, anchorP, hSceneObj, h)) continue;
       if (seedP.scene === 'italian' && hScene !== 'italian') continue;
-      if (seedP.scene === 'latin' && hScene !== 'latin') continue;
+      if (seedP.scene === 'latin' && hScene !== 'latin') {
+        if (!((isLatinEnglishBridgeSeed(seedP) || isLatinEnglishBridgeSeed(anchorP)) && hScene === 'global')) continue;
+      }
       if (seedP.scene === 'french' && hScene !== 'french') continue;
       if (seedP.scene === 'global') {
         if (['italian', 'kpop', 'jpop', 'french', 'nordic', 'german', 'slavic', 'turkish'].includes(hScene)) continue;
@@ -1950,7 +2016,7 @@ async function generateMatrixQueue(params) {
         artistUsage,
         getArtistLimit: getDiscoveryArtistLimit,
         deterministic,
-        maxDiscPerArtist: Math.max(3, maxDiscPerArtist + 2),
+        maxDiscPerArtist: Math.max(2, maxDiscPerArtist + 1),
         minScore: minNasScore,
       });
     }
@@ -2440,8 +2506,9 @@ async function generateMatrixQueue(params) {
                 scene: cand.passport?.scene || undefined,
                 bpm: cand.bpm || undefined,
                 year: cand.year || undefined,
+                source: cand.source || 'deezer',
               }),
-              new Promise((resolve) => setTimeout(() => resolve(null), 700)),
+              new Promise((resolve) => setTimeout(() => resolve(null), 2200)),
             ]);
             if (resolved && !usedIds.has(resolved.id)) {
               usedIds.add(resolved.id);
@@ -2518,8 +2585,9 @@ async function generateMatrixQueue(params) {
                 scene: cand.passport?.scene || undefined,
                 bpm: cand.bpm || undefined,
                 year: cand.year || undefined,
+                source: cand.source || 'deezer',
               }),
-              new Promise((resolve) => setTimeout(() => resolve(null), 450)),
+              new Promise((resolve) => setTimeout(() => resolve(null), 1600)),
             ]);
             if (resolved && !usedIds.has(resolved.id)) {
               return attachDiag({ ...resolved, isDiscovery: true }, {
@@ -2540,6 +2608,57 @@ async function generateMatrixQueue(params) {
         if (!rt || usedIds.has(rt.id)) continue;
         finalQueue.push(rt);
         usedIds.add(rt.id);
+      }
+    }
+  }
+
+  // Clean NAS refill if pending Discovery drops shortened the queue below target count (strictly macro/scene/floor gated).
+  if (finalQueue.length < count) {
+    let refillGuard = 0;
+    while (finalQueue.length < count && refillGuard < count) {
+      refillGuard++;
+      const slotNum = finalQueue.length + 1;
+      const scoredRefill = scoreCandidatesForSlot(slotNum, 1, dynamicTierBFloor);
+      let pickedRefill = null;
+      for (const gap of [4, 2, 1]) {
+        const tierA = scoredRefill.filter((c) => c.score >= effectiveNasFloor && c.artistGap >= gap);
+        pickedRefill = softmaxPick(tierA, 5, 0.065, deterministic);
+        if (pickedRefill) break;
+      }
+      if (!pickedRefill) {
+        for (const gap of [4, 2, 1]) {
+          const tierB = scoredRefill.filter((c) => c.score >= dynamicTierBFloor && c.artistGap >= gap);
+          pickedRefill = softmaxPick(tierB, 5, 0.075, deterministic);
+          if (pickedRefill) break;
+        }
+      }
+      if (!pickedRefill) break;
+      const rt = pickedRefill.song;
+      const rp = pickedRefill.passport;
+      if (isMacroVetoedStrict(seedP, anchorP, rp, rt) || isSceneOrLanguageVetoStrict(seedP, anchorP, rp, rt)) {
+        usedIds.add(rt.id);
+        continue;
+      }
+      finalQueue.push(attachDiag(rt, {
+        source: 'NAS(Refill)',
+        score: Math.round((pickedRefill.score || 0) * 1000) / 1000,
+        tier: pickedRefill.score >= effectiveNasFloor ? 'A' : 'B',
+        hop: pickedRefill.hopFromAnchor,
+        g1: rp?.genres?.[0] || '',
+        year: pickedRefill.year || null,
+      }));
+      usedIds.add(rt.id);
+      usedSigs.add(pickedRefill.sig);
+      if (pickedRefill.dedupSig) usedSigs.add(pickedRefill.dedupSig);
+      if (pickedRefill.canonicalKey) usedCanonicalKeys.add(pickedRefill.canonicalKey);
+      if (pickedRefill.canonicalTitleKey) usedCanonicalTitleSlots.set(pickedRefill.canonicalTitleKey, finalQueue.length);
+      if (pickedRefill.dedupTitleKey) usedCanonicalTitleSlots.set(pickedRefill.dedupTitleKey, finalQueue.length);
+      artistUsage.set(pickedRefill.artKey, (artistUsage.get(pickedRefill.artKey) || 0) + 1);
+      lastPlayedAtSlot.set(pickedRefill.artKey, finalQueue.length);
+      if (rp) {
+        prevPassport = rp;
+        recentWindowPassports.push(rp);
+        if (recentWindowPassports.length > 5) recentWindowPassports.shift();
       }
     }
   }

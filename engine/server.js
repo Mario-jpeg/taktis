@@ -1433,6 +1433,11 @@ function isLastFmBlocked() {
 }
 
 const MB_USER_AGENT = 'TaktisEngine/3.0 (https://github.com/taktis-music/taktis)';
+const DEEZER_HEADERS = Object.freeze({
+  'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0',
+  'Accept-Language': process.env.TAKTIS_DEEZER_LANG || 'en-US,en;q=0.9',
+});
+const DEEZER_JUNK_FALLBACK_RE = /\b(biper|y\s+sus\s+amigos|reggaetones|regueton\s+viejo|rap\s+sin\s+coro|exitos?\s+de|hits?\s+del|karaoke|instrumental|acapella|acappella|backing\s+track|pistas|tribute|lullaby|kids?|children|infantil|nursery|workout|fitness|zumba|gym\s+mix|party\s+hits|top\s+\d+|lo\s+mejor\s+de|compilation|various\s+artists|dj\s+mix|megamix|nonstop|sped\s+up|slowed|8d\s+audio)\b/i;
 let mbEnrichmentCache = new Map();
 let mbCacheLoaded = false;
 let mbRateChain = Promise.resolve();
@@ -1589,13 +1594,13 @@ async function fetchDeezerArtistGenres(artist) {
   if (!cleanArt) return [];
   try {
     const sRes = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(`artist:"${cleanArt}"`)}&limit=3`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+      headers: DEEZER_HEADERS,
       signal: AbortSignal.timeout(1800),
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const firstAlbumId = sRes?.data?.[0]?.album?.id;
     if (!firstAlbumId) return [];
     const albRes = await fetch(`https://api.deezer.com/album/${firstAlbumId}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+      headers: DEEZER_HEADERS,
       signal: AbortSignal.timeout(1800),
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const genres = Array.isArray(albRes?.genres?.data)
@@ -2140,6 +2145,9 @@ async function syncNasTracks(force = false) {
       nasArtists = artSet;
       lastSyncTime = Date.now();
       console.log(`[Taktis Engine] Library synced: ${nasTracks.length} tracks across ${nasArtists.size} artists indexed!`);
+      if (trackCataloger && allSongs.length > 0 && typeof trackCataloger.pruneOrphanPassports === 'function') {
+        trackCataloger.pruneOrphanPassports(new Set(allSongs.map((s) => String(s.id))));
+      }
       buildTagCooccurrenceNetwork();
       if (newlyAddedSongs.length > 0) {
         console.log(`[Taktis Engine] Detected ${newlyAddedSongs.length} new track(s); auto-cataloging tags...`);
@@ -2886,6 +2894,7 @@ async function getDeezerPlaylistCooccurrence(seedArtist, isItalianSeed = false) 
   try {
     const q = encodeURIComponent(seedArtist);
     const searchRes = await fetch(`https://api.deezer.com/search/playlist?q=${q}&limit=6`, {
+      headers: DEEZER_HEADERS,
       signal: AbortSignal.timeout(1800),
     }).then((r) => r.json());
 
@@ -2897,6 +2906,7 @@ async function getDeezerPlaylistCooccurrence(seedArtist, isItalianSeed = false) 
     await Promise.allSettled(
       playlists.map(async (pl) => {
         const trRes = await fetch(`https://api.deezer.com/playlist/${pl.id}/tracks?limit=80`, {
+          headers: DEEZER_HEADERS,
           signal: AbortSignal.timeout(1800),
         }).then((r) => r.json());
         const tracks = trRes?.data || [];
@@ -3079,7 +3089,7 @@ function detectSceneLanguage(track, clusters = []) {
     return 'LANG_IT';
   }
   const esHits = langText.match(SPANISH_MULTI_STOPWORDS_REGEX) || [];
-  if (SPANISH_UNIQUE_CHARS_REGEX.test(`${artist} ${langText}`) || new Set(esHits.map((w) => w.toLowerCase())).size >= 2) {
+  if (SPANISH_UNIQUE_CHARS_REGEX.test(title) || new Set(esHits.map((w) => w.toLowerCase())).size >= 2) {
     return 'LANG_ES';
   }
   if (clusters.some((c) => /ITALIAN/i.test(c))) {
@@ -3157,11 +3167,11 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
     const widenGenres = widenScene === 'KPOP' ? ['k-pop'] : (widenScene === 'LATIN' ? ['reggaeton'] : []);
     const widenAllowClassical = Array.isArray(seedClusters) && seedClusters.includes('CLASSICAL_JAZZ');
     const hopSceneTags = /\b(k-?pop|kpop|korean|korea|reggaeton|latin|latino|latina|bachata|salsa|merengue|trap latino|musica latina|cumbia|bolero)\b/i;
-    const isCandidateInSmallScene = (artistName, title) => {
+    const isCandidateInSmallScene = (artistName, title, rank = 0) => {
       const raw = String(artistName || '');
       const text = `${raw} ${title || ''}`;
+      if (DEEZER_JUNK_FALLBACK_RE.test(text)) return false;
       if (widenScene === 'KPOP' && /[\uac00-\ud7af]/.test(text)) return true;
-      if (widenScene === 'LATIN' && /[\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc]/i.test(text)) return true;
       const keys = [...new Set([
         getPrimaryArtist(raw),
         normalizeText(raw),
@@ -3178,22 +3188,32 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
           if (widenScene === 'LATIN' && /\b(reggaeton|latin|latino|latina|bachata|salsa|merengue|trap latino|musica latina|cumbia|bolero)\b/i.test(tags.join(' '))) return true;
         }
       }
+      // For uncached LATIN artists returned by Deezer search, require high popularity + genuine Spanish title markers (never bare accented vowels).
+      if (widenScene === 'LATIN' && Number(rank || 0) >= 350000) {
+        const esHits = String(title || '').match(SPANISH_MULTI_STOPWORDS_REGEX) || [];
+        if (SPANISH_UNIQUE_CHARS_REGEX.test(String(title || '')) || new Set(esHits.map((w) => w.toLowerCase())).size >= 1) {
+          return true;
+        }
+      }
       return false;
     };
     if (sceneTerm) {
       try {
         const sRes = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(sceneTerm)}&limit=100`, {
-          headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+          headers: DEEZER_HEADERS,
           signal: AbortSignal.timeout(3800),
         }).then((r) => r.json());
         const sTracks = Array.isArray(sRes?.data) ? sRes.data : [];
         const seenIds = new Set();
+        const perArtistCount = new Map();
         for (const st of sTracks) {
           if (!st || !st.id || !st.title || !st.artist?.name) continue;
           if (seenIds.has(String(st.id))) continue;
-          if (/\b(instrumental|karaoke|acapella|acappella|backing track|pistas)\b/i.test(`${st.artist.name} ${st.title}`)) continue;
-          if (!isCandidateInSmallScene(st.artist.name, st.title)) continue;
+          if (DEEZER_JUNK_FALLBACK_RE.test(`${st.artist.name} ${st.title} ${st.album?.title || ''}`)) continue;
+          if ((Number(st.rank) || 0) < 250000) continue;
+          if (!isCandidateInSmallScene(st.artist.name, st.title, st.rank)) continue;
           const sArtP = getPrimaryArtist(st.artist.name);
+          if ((perArtistCount.get(sArtP) || 0) >= 2) continue;
           const sTitN = normalizeText(st.title);
           const sSig = `${sArtP}:${sTitN}`;
           if (nasSignatures.has(sSig)) continue;
@@ -3201,6 +3221,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
           if (isItalian && !isStrictlyAllowedInItalianQuarantine(st.artist.name, cleanArtist)) continue;
           if (!isItalian && !widenAllowClassical && isItalianArtistName(st.artist.name)) continue;
           seenIds.add(String(st.id));
+          perArtistCount.set(sArtP, (perArtistCount.get(sArtP) || 0) + 1);
           const cUrl = st.album?.cover_xl || st.album?.cover_big || st.album?.cover_medium;
           result.discoveryCandidates.push({
             id: `ext-deezer-song-${st.id}`,
@@ -3232,7 +3253,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   try {
     const q = encodeURIComponent(`${searchArtist} ${cleanTrack}`.trim());
     const res = await fetch(`https://api.deezer.com/search?q=${q}&limit=3`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+      headers: DEEZER_HEADERS,
       signal: AbortSignal.timeout(3800),
     }).then((r) => r.json());
 
@@ -3251,7 +3272,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
     try {
       const qArt = encodeURIComponent(searchArtist || cleanArtist);
       const resArt = await fetch(`https://api.deezer.com/search/artist?q=${qArt}&limit=1`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+        headers: DEEZER_HEADERS,
         signal: AbortSignal.timeout(3500),
       }).then((r) => r.json());
       if (Array.isArray(resArt?.data) && resArt.data.length > 0) {
@@ -3269,7 +3290,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   if (trackId) {
     tasks.push(
       fetch(`https://api.deezer.com/track/${trackId}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+        headers: DEEZER_HEADERS,
         signal: AbortSignal.timeout(1800),
       })
         .then((r) => r.json())
@@ -3289,7 +3310,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   if (albumId) {
     tasks.push(
       fetch(`https://api.deezer.com/album/${albumId}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+        headers: DEEZER_HEADERS,
         signal: AbortSignal.timeout(1800),
       })
         .then((r) => r.json())
@@ -3316,7 +3337,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   // 1. Fetch Top Tracks of the Seed Artist (Spotify Radio always includes 2-3 top hits of the seed artist!)
   if (artistId) tasks.push(
     fetch(`https://api.deezer.com/artist/${artistId}/top?limit=10`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+      headers: DEEZER_HEADERS,
       signal: AbortSignal.timeout(2000),
     })
       .then((r) => r.json())
@@ -3334,7 +3355,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   // 2. Fetch Artist Radio (algorithmic tracks)
   if (artistId) tasks.push(
     fetch(`https://api.deezer.com/artist/${artistId}/radio?limit=40`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+      headers: DEEZER_HEADERS,
       signal: AbortSignal.timeout(2200),
     })
       .then((r) => r.json())
@@ -3353,7 +3374,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
   // 3. Fetch Related Artists ("Fans Also Like" Graph + Hop-2 expansion for cold-start)
   if (artistId) tasks.push(
     fetch(`https://api.deezer.com/artist/${artistId}/related?limit=16`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+      headers: DEEZER_HEADERS,
       signal: AbortSignal.timeout(2000),
     })
       .then((r) => r.json())
@@ -3370,7 +3391,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
           ...related.slice(0, 10).map(async (rel) => {
             try {
               const topRes = await fetch(`https://api.deezer.com/artist/${rel.id}/top?limit=3`, {
-                headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+                headers: DEEZER_HEADERS,
                 signal: AbortSignal.timeout(1800),
               }).then((r) => r.json());
               const topTracks = Array.isArray(topRes?.data) ? topRes.data : [];
@@ -3385,7 +3406,7 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
           ...related.slice(0, 2).map(async (rel) => {
             try {
               const h2Res = await fetch(`https://api.deezer.com/artist/${rel.id}/related?limit=8`, {
-                headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+                headers: DEEZER_HEADERS,
                 signal: AbortSignal.timeout(1500),
               }).then((r) => r.json());
               const h2List = Array.isArray(h2Res?.data) ? h2Res.data : [];
@@ -3515,16 +3536,21 @@ async function fetchDeezerRadio(seedArtist, seedTitle, isItalian = false, seedCl
         if (result.discoveryCandidates.length >= (opts.widenFallback ? 45 : 25)) break;
         const sLimit = opts.widenFallback ? 50 : 15;
         const sRes = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(fq)}&limit=${sLimit}`, {
-          headers: { 'User-Agent': 'Mozilla/5.0 TaktisEngine/3.0' },
+          headers: DEEZER_HEADERS,
           signal: AbortSignal.timeout(2000),
         }).then((r) => r.json()).catch(() => null);
         const sTracks = Array.isArray(sRes?.data) ? sRes.data : [];
+        const fallbackPerArtist = new Map();
         for (const st of sTracks) {
           if (!st || !st.id || !st.title || !st.artist?.name) continue;
+          if (DEEZER_JUNK_FALLBACK_RE.test(`${st.artist.name} ${st.title} ${st.album?.title || ''}`)) continue;
+          if ((Number(st.rank) || 0) < 200000) continue;
           const sArtP = getPrimaryArtist(st.artist.name);
+          if ((fallbackPerArtist.get(sArtP) || 0) >= 2) continue;
           const sTitN = normalizeText(st.title);
           const sSig = `${sArtP}:${sTitN}`;
           if (nasSignatures.has(sSig) || candidateMap.has(String(st.id))) continue;
+          fallbackPerArtist.set(sArtP, (fallbackPerArtist.get(sArtP) || 0) + 1);
           if (isSeasonalOrJunkTrack({ id: st.id, title: st.title, artist: st.artist.name, duration: st.duration || 210 }, seedFlags)) continue;
           if (isItalian && !isStrictlyAllowedInItalianQuarantine(st.artist.name, cleanArtist)) continue;
           if (!isItalian && !seedAllowClassical && isItalianArtistName(st.artist.name)) continue;
@@ -3659,6 +3685,7 @@ async function resolveDeezerDiscoveryTrack(artist, title, opts = {}) {
         bpm: opts.bpm || undefined,
         genres: resolvedGenres,
         scene: opts.scene || 'global',
+        source: opts.source || 'deezer',
         genre: match.genre || '',
         isDiscovery: true,
       };
@@ -3731,9 +3758,9 @@ async function fetchDiscoveryTrack(
       if (!cPrimary) return false;
       if (!canArtistPlayAtSlot(c.artist, currentSlot, minPeerDelta, lastPlayedAtSlot, seedPrimary)) return false;
       if (cPrimary === seedPrimary) {
-        if ((discoveryArtistUsage.get(seedPrimary) || 0) >= 3) return false;
+        if ((discoveryArtistUsage.get(seedPrimary) || 0) >= 2) return false;
       } else {
-        if ((discoveryArtistUsage.get(cPrimary) || 0) >= 2) return false;
+        if ((discoveryArtistUsage.get(cPrimary) || 0) >= 1) return false;
       }
       const sig = `${cPrimary}:${normalizeText(c.title)}`;
       if (nasSignatures.has(sig)) return false;
@@ -3811,7 +3838,7 @@ async function fetchDiscoveryTrack(
     if (validDeezer.length > 0) {
       const freshDeezer = validDeezer.filter((c) => {
         const cPrimary = getPrimaryArtist(c.artist);
-        return (discoveryArtistUsage.get(cPrimary) || 0) < (cPrimary === seedPrimary ? 3 : 2);
+        return (discoveryArtistUsage.get(cPrimary) || 0) < (cPrimary === seedPrimary ? 2 : 1);
       });
       const pool = freshDeezer.length > 0 ? freshDeezer : validDeezer;
       // Sort pool prioritizing match score and rank + slight random jitter
@@ -3834,9 +3861,9 @@ async function fetchDiscoveryTrack(
       if (!cPrimary) return false;
       if (!canArtistPlayAtSlot(c.artist, currentSlot, minPeerDelta, lastPlayedAtSlot, seedPrimary)) return false;
       if (cPrimary === seedPrimary) {
-        if ((discoveryArtistUsage.get(seedPrimary) || 0) >= 3) return false;
+        if ((discoveryArtistUsage.get(seedPrimary) || 0) >= 2) return false;
       } else {
-        if ((discoveryArtistUsage.get(cPrimary) || 0) >= 2) return false;
+        if ((discoveryArtistUsage.get(cPrimary) || 0) >= 1) return false;
       }
       const cClusters = getDiscCandClusters(cPrimary);
       if (isItalian) {
@@ -3901,7 +3928,7 @@ async function fetchDiscoveryTrack(
     if (validCandidates.length > 0) {
       const freshPool = validCandidates.filter((c) => {
         const cPrimary = getPrimaryArtist(c.artist);
-        return (discoveryArtistUsage.get(cPrimary) || 0) < 2;
+        return (discoveryArtistUsage.get(cPrimary) || 0) < 1;
       });
       const pool = freshPool.length > 0 ? freshPool : validCandidates;
 
@@ -4088,8 +4115,12 @@ function warmDiscoveryCacheInBackground(seedSong) {
       const seedPrimary = getPrimaryArtist(seedSong.artist || '');
       const cachedTags = artistTagCache.get(seedPrimary) || [];
       const seedClusters = getGenreClusters(cachedTags);
-      const deezerData = await fetchDeezerRadio(seedSong.artist, seedSong.title, false, seedClusters, { allowHoliday: true });
-      const candidates = Array.isArray(deezerData?.discoveryCandidates) ? deezerData.discoveryCandidates.slice(0, 4) : [];
+      const seedIsItalian = detectSceneLanguage(seedSong, seedClusters) === 'LANG_IT';
+      const seedIsHoliday = HOLIDAY_SPAM_REGEX.test(seedSong.title || '') || HOLIDAY_SPAM_REGEX.test(seedSong.album || '') || HOLIDAY_SPAM_REGEX.test(seedSong.genre || '') || seedClusters.includes('HOLIDAY');
+      const deezerData = await fetchDeezerRadio(seedSong.artist, seedSong.title, seedIsItalian, seedClusters, { allowHoliday: seedIsHoliday });
+      const candidates = (Array.isArray(deezerData?.discoveryCandidates) ? deezerData.discoveryCandidates : [])
+        .filter((c) => c && c.source !== 'deezer-search-fallback' && !DEEZER_JUNK_FALLBACK_RE.test(`${c.artist || ''} ${c.title || ''} ${c.album || ''}`))
+        .slice(0, 4);
       if (candidates.length === 0) return;
       const cat = ensureTrackCataloger();
       for (const c of candidates) {
@@ -4106,6 +4137,7 @@ function warmDiscoveryCacheInBackground(seedSong) {
           bpm: c.bpm || undefined,
           genres: p?.genres,
           scene: p?.scene || 'global',
+          source: c.source || 'deezer-radio',
           genre: (c.genres || []).join(', '),
           isDiscovery: true,
         });
@@ -4190,13 +4222,13 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
 
   // 2. Collaborative filtering graph + Seed Passport IN PARALLEL (even tighter caps when Discovery is OFF)
   const cat = ensureTrackCataloger();
-  const netCap = enableDiscovery ? 600 : 280;
+  const netCap = enableDiscovery ? 1900 : 350;
   const [lastFmData, deezerDataInitial, seedTrackTags, activeDeezerCooc, seedPassportPrefetched] = await Promise.all([
-    withCap(fetchLastFmSimilar(seedSong.artist, seedSong.title, seedClusters), enableDiscovery ? 520 : 260, { artists: new Map(), tracks: new Map() }),
+    withCap(fetchLastFmSimilar(seedSong.artist, seedSong.title, seedClusters), enableDiscovery ? 900 : 260, { artists: new Map(), tracks: new Map() }),
     withCap(fetchDeezerRadio(seedSong.artist, seedSong.title, seedIsItalian, seedClusters, seedFlags), netCap, null),
-    withCap(seedTrackTagsPromise, enableDiscovery ? 420 : 250, []),
-    withCap(getDeezerPlaylistCooccurrence(seedSong.artist, seedIsItalian), enableDiscovery ? 450 : 250, {}),
-    cat ? withCap(cat.ensureSeedPassport(seedSong), 450, null) : Promise.resolve(null),
+    withCap(seedTrackTagsPromise, enableDiscovery ? 650 : 250, []),
+    withCap(getDeezerPlaylistCooccurrence(seedSong.artist, seedIsItalian), enableDiscovery ? 700 : 250, {}),
+    cat ? withCap(cat.ensureSeedPassport(seedSong), 750, null) : Promise.resolve(null),
   ]);
   let deezerData = deezerDataInitial;
 
@@ -4223,10 +4255,15 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
   if (seedPassportScene === 'latin' && !seedClusters.includes('LATIN')) seedClusters.unshift('LATIN');
   // Small-scene Discovery resilience: when k-pop/latin external fetch is empty, timed out
   // or too thin to backfill the queue, perform exactly one retry with a widened same-scene query.
+  const isEnglishBridgeLatinSeed =
+    seedPassportScene === 'latin' &&
+    String(seedPassportPrefetched?.vocalLanguage || '').toLowerCase() === 'en' &&
+    (seedPassportPrefetched?.genres || []).some((g) => ['dance-pop', 'mainstream-pop', 'electropop', 'synth-pop', 'disco-pop', 'pop-rock', 'club-pop'].includes(g));
   const smallSceneCluster = seedClusters.includes('KPOP') || seedPassportScene === 'kpop'
     ? 'KPOP'
-    : (seedClusters.includes('LATIN') || seedSceneLang === 'LANG_ES' || seedPassportScene === 'latin' ? 'LATIN' : null);
-  const smallSceneDiscoveryRetry = enableDiscovery && Boolean(smallSceneCluster);
+    : (!isEnglishBridgeLatinSeed && (seedClusters.includes('LATIN') || seedSceneLang === 'LANG_ES' || seedPassportScene === 'latin') ? 'LATIN' : null);
+  const initialDiscCount = Array.isArray(deezerData?.discoveryCandidates) ? deezerData.discoveryCandidates.length : 0;
+  const smallSceneDiscoveryRetry = enableDiscovery && Boolean(smallSceneCluster) && initialDiscCount < 12;
   if (smallSceneDiscoveryRetry) {
     const retryData = await withCap(
       fetchDeezerRadio(seedSong.artist, seedSong.title, seedIsItalian, seedClusters, seedFlags, { widenFallback: true, sceneCluster: smallSceneCluster }),
@@ -5628,7 +5665,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({
         ok: true,
         system: {
-          version: '4.0.0',
+          version: '4.0.1',
           port: PORT,
           uptime: Math.round(process.uptime()),
           dataDir: DATA_DIR,
@@ -6104,7 +6141,7 @@ const server = http.createServer(async (req, res) => {
         JSON.stringify({
           status: 'ok',
           service: 'Taktis Engine',
-          version: '4.0.0',
+          version: '4.0.1',
           uptime: Math.round(process.uptime()),
           externalDiscoveryEnabled: Boolean(REMOTE_PROXY_URL),
           nasTracksIndexed: nasTracks.length,
@@ -6125,7 +6162,7 @@ const server = http.createServer(async (req, res) => {
           lastSync: lastSyncTime ? new Date(lastSyncTime).toISOString() : null,
           discoveryCache: discoveryCache.getStats(),
           discoveryGuard: discoveryGuard.getDiagnostics().config,
-          engine: 'Taktis Engine 4.0.0 — 3D Micro-Genre Matrix Walk + Per-Track 4-Genre Passports',
+          engine: 'Taktis Engine 4.0.1 — 3D Micro-Genre Matrix Walk + Per-Track 4-Genre Passports',
         })
       );
       return;
@@ -6204,7 +6241,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.writeHead(200);
       res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta http-equiv="refresh" content="5"><title>Taktis Engine 4.0.0 — 4-Genre Cataloger</title>
+        <meta http-equiv="refresh" content="5"><title>Taktis Engine 4.0.1 — 4-Genre Cataloger</title>
         <style>
           body{background:#0E1015;color:#E5E7EB;font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}
           .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -6226,7 +6263,7 @@ const server = http.createServer(async (req, res) => {
         </style></head><body>
         <div class="head">
           <div>
-            <h1 id="catTitle">Taktis Engine 4.0.0 — 4-Genre Cataloging Progress</h1>
+            <h1 id="catTitle">Taktis Engine 4.0.1 — 4-Genre Cataloging Progress</h1>
             <div class="sub" id="catSub">Auto-refresh every 5 seconds • Status: <b>${statusText}</b> ${isDone ? '✅ COMPLETED!' : `• Estimated time left: ~${s.estimatedMinutesLeft} min`}</div>
           </div>
           <select id="catLang" class="lang" aria-label="Language"><option value="en">EN</option><option value="it">IT</option></select>
@@ -6255,8 +6292,8 @@ const server = http.createServer(async (req, res) => {
             sel.value=lang;
             function apply(l){
               if(l!=='it')return;
-              document.title='Taktis Engine 4.0.0 — Catalogatore 4-Generi';
-              document.getElementById('catTitle').textContent='Taktis Engine 4.0.0 — Avanzamento Catalogazione 4-Generi';
+              document.title='Taktis Engine 4.0.1 — Catalogatore 4-Generi';
+              document.getElementById('catTitle').textContent='Taktis Engine 4.0.1 — Avanzamento Catalogazione 4-Generi';
               document.getElementById('catSub').innerHTML='Aggiornamento automatico ogni 5 secondi • Stato: <b>${statusText}</b> ${isDone ? '✅ COMPLETATO!' : `• Tempo stimato residuo: ~${s.estimatedMinutesLeft} min`}';
               document.getElementById('catDeep').textContent='Arricchimento profondo (Last.fm + Deezer + MusicBrainz)';
               document.getElementById('stPassports').textContent='Passaporti 4-Generi attivi';
@@ -6474,8 +6511,11 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
-        // In-memory filter
+        // In-memory filter & passport cleanup
         nasTracks = nasTracks.filter((t) => t.id !== trackId);
+        if (trackCataloger && trackId && typeof trackCataloger.removePassport === 'function') {
+          trackCataloger.removePassport(trackId);
+        }
 
         // Rescan library on Navidrome
         try {
@@ -8340,7 +8380,7 @@ function ensureAudioDspService() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🎵 [Taktis Engine 4.0.0] Server running on port ${PORT} (${genreMatrix3D.ALL_GENRE_IDS.length} 3D micro-genres loaded)`);
+  console.log(`🎵 [Taktis Engine 4.0.1] Server running on port ${PORT} (${genreMatrix3D.ALL_GENRE_IDS.length} 3D micro-genres loaded)`);
   console.log(`🔗 Navidrome: ${NAVIDROME_URL}${REMOTE_PROXY_URL ? ` | Remote Proxy: ${REMOTE_PROXY_URL}` : ''}`);
   loadDynamicArtistClusters();
   loadArtistTagCache();
