@@ -2,6 +2,7 @@ FROM node:20-alpine
 
 WORKDIR /app/engine
 ENV NODE_ENV=production
+LABEL org.opencontainers.image.description="Taktis Engine — 3D Micro-Genre Matrix & Queue Intelligence Service"
 
 COPY package.json* ./
 COPY . ./

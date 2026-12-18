@@ -21,6 +21,7 @@ const genreMatrix3D = require('./genre_matrix_3d');
 const metadataNormalizer = require('./metadata_normalizer');
 const { TrackCataloger } = require('./track_cataloger');
 const { generateMatrixQueue, generateTransitionQueue, buildTimeCapsule } = require('./matrix_queue_engine');
+const userTransitions = require('./user_transitions');
 const { fetchAudioMuseSimilar, testAudioMuseConnection } = require('./audiomuse_client');
 const { DiscoveryCache } = require('./discovery_cache');
 const { DiscoveryGuard } = require('./discovery_guard');
@@ -93,6 +94,7 @@ function registerAutoplaySessionTracks(entry, tracks) {
 
 const PORT = parseInt(process.env.PORT || '4536', 10);
 const DATA_DIR = process.env.TAKTIS_ENGINE_DATA_DIR || process.env.SYMBRAIN_DATA_DIR || process.env.DATA_DIR || __dirname;
+userTransitions.setDataDir(DATA_DIR);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const engineLogs = [];
@@ -182,6 +184,7 @@ const discoveryCache = new DiscoveryCache({
 });
 
 const memoryUserProfiles = new Map();
+const lastPlayedTrackByUser = new Map();
 const writeQueueMap = new Map();
 const NEGATIVE_FEEDBACK_TTL_MS = 48 * 60 * 60 * 1000;
 if (!engineConfig.hasAdminSecret()) {
@@ -381,12 +384,13 @@ function saveUserProfile(username, profile) {
   }
 }
 
-function recordUserListen(username, song, isManual = true) {
+function recordUserListen(username, song, isManual = true, prevTrack = null) {
   if (!username || !song || !song.artist) return;
   const cleanUser = sanitizeUsername(username);
   if (!cleanUser) return;
   const prof = ensureDossierFields(getUserTasteProfile(cleanUser), cleanUser);
   if (!prof) return;
+  const previousTrack = prevTrack || lastPlayedTrackByUser.get(cleanUser) || null;
 
   const artKey = getPrimaryArtist(song.artist);
   const normTitle = normalizeText(song.title || '');
@@ -435,6 +439,20 @@ function recordUserListen(username, song, isManual = true) {
   prof.lastActive = new Date().toISOString();
 
   saveUserProfile(cleanUser, prof);
+  if (isManual && previousTrack && String(previousTrack.id || '') !== String(song.id || '')) {
+    try {
+      const cat = ensureTrackCataloger();
+      const prevPassport = cat ? cat.getPassport(previousTrack) : null;
+      const nextPassport = cat ? cat.getPassport(song) : null;
+      userTransitions.recordTransition(cleanUser, previousTrack, song, {
+        event: 'completion',
+        isManual: true,
+        prevPassport,
+        nextPassport,
+      });
+    } catch {}
+  }
+  lastPlayedTrackByUser.set(cleanUser, song);
 }
 
 
@@ -2004,7 +2022,7 @@ function isSeasonalOrJunkTrack(t, options = {}) {
     normGenre.includes('audiobook') ||
     normGenre.includes('spoken') ||
     normTitle.match(/\b(capitulo|capitolo|chapter)\s*\d+/i) ||
-    normTitle.match(/\b(skit|intro|outro|commentary|interview|monologue|poem|poetry)\b/i) ||
+    normTitle.match(/\b(skit|intro|outro|commentary|interview|monologue|poem|poetry|rant|dialogue|conversation|announcement|voice\s*memo)\b/i) ||
     normAlbum.match(/\b(audiobook|audiolibro)\b/i)
   ) {
     return true;
@@ -4407,6 +4425,11 @@ async function generateAutoplayQueue(seedSong, count = 10, excludeIds = new Set(
         normalizeArtistKey,
         seedClustersLegacy: seedClusters,
         seedFlags,
+        includeDiagnostics: Boolean(options.includeDiagnostics),
+        debugSeed: options.debugSeed ?? null,
+        queueMode: options.queueMode || null,
+        allowInfiniteDrift: options.allowInfiniteDrift === true,
+        transitionScorer: typeof options.transitionScorer === 'function' ? options.transitionScorer : null,
       });
       if (Array.isArray(matrixQueue) && matrixQueue.length > 0) {
         return matrixQueue;
@@ -5665,7 +5688,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({
         ok: true,
         system: {
-          version: '4.0.1',
+          version: '4.1.0',
           port: PORT,
           uptime: Math.round(process.uptime()),
           dataDir: DATA_DIR,
@@ -6141,7 +6164,7 @@ const server = http.createServer(async (req, res) => {
         JSON.stringify({
           status: 'ok',
           service: 'Taktis Engine',
-          version: '4.0.1',
+          version: '4.1.0',
           uptime: Math.round(process.uptime()),
           externalDiscoveryEnabled: Boolean(REMOTE_PROXY_URL),
           nasTracksIndexed: nasTracks.length,
@@ -6162,7 +6185,7 @@ const server = http.createServer(async (req, res) => {
           lastSync: lastSyncTime ? new Date(lastSyncTime).toISOString() : null,
           discoveryCache: discoveryCache.getStats(),
           discoveryGuard: discoveryGuard.getDiagnostics().config,
-          engine: 'Taktis Engine 4.0.1 — 3D Micro-Genre Matrix Walk + Per-Track 4-Genre Passports',
+          engine: 'Taktis Engine 4.1.0 — 3D Micro-Genre Matrix Walk + Per-Track 4-Genre Passports',
         })
       );
       return;
@@ -6241,7 +6264,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.writeHead(200);
       res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta http-equiv="refresh" content="5"><title>Taktis Engine 4.0.1 — 4-Genre Cataloger</title>
+        <meta http-equiv="refresh" content="5"><title>Taktis Engine 4.1.0 — 4-Genre Cataloger</title>
         <style>
           body{background:#0E1015;color:#E5E7EB;font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}
           .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -6263,7 +6286,7 @@ const server = http.createServer(async (req, res) => {
         </style></head><body>
         <div class="head">
           <div>
-            <h1 id="catTitle">Taktis Engine 4.0.1 — 4-Genre Cataloging Progress</h1>
+            <h1 id="catTitle">Taktis Engine 4.1.0 — 4-Genre Cataloging Progress</h1>
             <div class="sub" id="catSub">Auto-refresh every 5 seconds • Status: <b>${statusText}</b> ${isDone ? '✅ COMPLETED!' : `• Estimated time left: ~${s.estimatedMinutesLeft} min`}</div>
           </div>
           <select id="catLang" class="lang" aria-label="Language"><option value="en">EN</option><option value="it">IT</option></select>
@@ -6292,8 +6315,8 @@ const server = http.createServer(async (req, res) => {
             sel.value=lang;
             function apply(l){
               if(l!=='it')return;
-              document.title='Taktis Engine 4.0.1 — Catalogatore 4-Generi';
-              document.getElementById('catTitle').textContent='Taktis Engine 4.0.1 — Avanzamento Catalogazione 4-Generi';
+              document.title='Taktis Engine 4.1.0 — Catalogatore 4-Generi';
+              document.getElementById('catTitle').textContent='Taktis Engine 4.1.0 — Avanzamento Catalogazione 4-Generi';
               document.getElementById('catSub').innerHTML='Aggiornamento automatico ogni 5 secondi • Stato: <b>${statusText}</b> ${isDone ? '✅ COMPLETATO!' : `• Tempo stimato residuo: ~${s.estimatedMinutesLeft} min`}';
               document.getElementById('catDeep').textContent='Arricchimento profondo (Last.fm + Deezer + MusicBrainz)';
               document.getElementById('stPassports').textContent='Passaporti 4-Generi attivi';
@@ -6357,6 +6380,30 @@ const server = http.createServer(async (req, res) => {
               uProf.lastActive = new Date().toISOString();
               saveUserProfile(cleanUser, uProf);
             }
+          }
+          if (cleanUser) {
+            try {
+              const rejectedTrack = {
+                id: data.trackId || null,
+                artist: data.rejectedArtist || '',
+                title: data.trackTitle || '',
+                genre: data.genre || '',
+              };
+              const prevId = data.previousTrackId || data.prevTrackId || null;
+              const prevTrack = data.previousTrack || data.prevTrack || (prevId ? nasTracks.find((t) => String(t.id) === String(prevId)) : null) || null;
+              const cat = ensureTrackCataloger();
+              const prevPassport = prevTrack && cat ? cat.getPassport(prevTrack) : null;
+              const rejectedPassport = cat && data.trackId ? cat.getPassport(rejectedTrack) : null;
+              const event = data.isSkip ? 'skip' : 'dislike';
+              userTransitions.recordEvent(cleanUser, rejectedTrack, event, {
+                playedSeconds: data.playedSeconds,
+                isManual: data.isManual,
+                passport: rejectedPassport,
+                prevTrack,
+                prevPassport,
+                nextPassport: rejectedPassport,
+              });
+            } catch {}
           }
           scheduleSaveNegativeFeedback();
           discoveryCache.removeByTrack(
@@ -6542,6 +6589,31 @@ const server = http.createServer(async (req, res) => {
         const normArt = getPrimaryArtist(artist || '');
         const normTit = normalizeText(title || '');
         const sig = `${normArt}:${normTit}`;
+        const recordImpressionUserEvent = (eventName) => {
+          if (!cleanUser) return;
+          try {
+            const track = {
+              id: id || null,
+              artist: artist || '',
+              title: title || '',
+              genre: data.genre || '',
+              duration: Number(duration) || 0,
+            };
+            const prevId = data.previousTrackId || data.prevTrackId || null;
+            const prevTrack = data.previousTrack || data.prevTrack || (prevId ? nasTracks.find((t) => String(t.id) === String(prevId)) : null) || null;
+            const cat = ensureTrackCataloger();
+            const prevPassport = prevTrack && cat ? cat.getPassport(prevTrack) : null;
+            const nextPassport = cat ? cat.getPassport(track) : null;
+            userTransitions.recordEvent(cleanUser, track, eventName, {
+              playedSeconds: Number(playedSeconds) || 0,
+              isManual: data.isManual,
+              passport: nextPassport,
+              prevTrack,
+              prevPassport,
+              nextPassport,
+            });
+          } catch {}
+        };
 
         if (!id && (!normArt || !normTit)) {
           res.writeHead(400);
@@ -6551,6 +6623,7 @@ const server = http.createServer(async (req, res) => {
 
         const isSkipEvent = event === 'skip' || Boolean(skipped);
         if (isSkipEvent) {
+          recordImpressionUserEvent('skip');
           discoveryGuard.recordSkip(cleanUser);
           const skipRes = discoveryCache.recordSkip({
             id,
@@ -6572,6 +6645,9 @@ const server = http.createServer(async (req, res) => {
         }
 
         const engagementEvent = event === 'love' || event === 'unlove' ? event : 'full_play';
+        if (engagementEvent === 'love' || engagementEvent === 'full_play') {
+          recordImpressionUserEvent(engagementEvent === 'love' ? 'like' : 'completion');
+        }
         const cacheEngagement = discoveryCache.recordEngagement({ id, artist, title, event: engagementEvent });
 
         const nowTs = Date.now();
@@ -6733,6 +6809,22 @@ const server = http.createServer(async (req, res) => {
       const enableDisc = bodyData.enableDiscovery !== undefined
         ? Boolean(bodyData.enableDiscovery)
         : reqUrl.searchParams.get('enableDiscovery') !== 'false';
+      const rawDebug = reqUrl.searchParams.get('debug');
+      const debugFlag = bodyData.debug === true || String(bodyData.debug) === '1'
+        || rawDebug === '1' || rawDebug === 'true';
+      const rawIncludeDiagnostics = reqUrl.searchParams.get('includeDiagnostics');
+      const includeDiagnostics = debugFlag
+        || bodyData.includeDiagnostics === true || String(bodyData.includeDiagnostics) === 'true'
+        || rawIncludeDiagnostics === 'true' || rawIncludeDiagnostics === '1';
+      const rawDebugSeed = bodyData.debugSeed ?? reqUrl.searchParams.get('debugSeed');
+      const debugSeed = rawDebugSeed !== undefined && rawDebugSeed !== null && rawDebugSeed !== '' && Number.isFinite(Number(rawDebugSeed))
+        ? Number(rawDebugSeed)
+        : null;
+      const rawQueueMode = String(bodyData.queueMode || reqUrl.searchParams.get('queueMode') || '').trim().toLowerCase();
+      const queueMode = ['pure', 'balanced', 'affinity'].includes(rawQueueMode) ? rawQueueMode : null;
+      const rawAllowInfiniteDrift = bodyData.allowInfiniteDrift ?? reqUrl.searchParams.get('allowInfiniteDrift');
+      const allowInfiniteDrift = rawAllowInfiniteDrift === true
+        || String(rawAllowInfiniteDrift) === 'true' || String(rawAllowInfiniteDrift) === '1';
 
       const excludeList = [
         ...(Array.isArray(bodyData.excludeTrackIds) ? bodyData.excludeTrackIds : []),
@@ -6821,12 +6913,24 @@ const server = http.createServer(async (req, res) => {
       }
       if (!anchorSeedSong) anchorSeedSong = seedSong;
 
+      // Resolve previous track for manual transition tracking
+      const prevTrackId = bodyData.previousTrackId || bodyData.prevTrackId || (recentHistory.length ? recentHistory[recentHistory.length - 1] : null);
+      const prevTrackForListen = bodyData.previousTrack || bodyData.prevTrack || (prevTrackId ? nasTracks.find((t) => String(t.id) === String(prevTrackId)) : null) || null;
+
       // Increment organic user taste profile on manually played seed tracks
       if (clientUser && seedSong && !bodyData.isAutoplay && !bodyData.currentTrack?.isAutoplay) {
-        recordUserListen(clientUser, seedSong, true);
+        recordUserListen(clientUser, seedSong, true, prevTrackForListen);
       }
 
-      const rawQueue = await generateAutoplayQueue(seedSong, count, excludeIds, enableDisc, recentHistory, trajectoryMode, clientUser, discoveryContext, anchorSeedSong, { anchorSeedId, isReplenish, slotOffset });
+      const cleanTransitionUser = sanitizeUsername(clientUser);
+      const transitionScorer = (cleanTransitionUser && (queueMode === 'affinity' || userTransitions.hasUserData(cleanTransitionUser)))
+        ? (prevT, candT, candP) => {
+            const rawScore = userTransitions.scoreTransition(cleanTransitionUser, prevT, candT, candP);
+            return (Math.max(-1, Math.min(1, rawScore)) + 1) / 2;
+          }
+        : null;
+
+      const rawQueue = await generateAutoplayQueue(seedSong, count, excludeIds, enableDisc, recentHistory, trajectoryMode, clientUser, discoveryContext, anchorSeedSong, { anchorSeedId, isReplenish, slotOffset, includeDiagnostics, debugSeed, queueMode, allowInfiniteDrift, transitionScorer });
       // 100% session anti-repeat: filter by both ID and normalized artist::title key.
       const seenBatchIds = new Set();
       const seenBatchKeys = new Set();
@@ -8380,7 +8484,7 @@ function ensureAudioDspService() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🎵 [Taktis Engine 4.0.1] Server running on port ${PORT} (${genreMatrix3D.ALL_GENRE_IDS.length} 3D micro-genres loaded)`);
+  console.log(`🎵 [Taktis Engine 4.1.0] Server running on port ${PORT} (${genreMatrix3D.ALL_GENRE_IDS.length} 3D micro-genres loaded)`);
   console.log(`🔗 Navidrome: ${NAVIDROME_URL}${REMOTE_PROXY_URL ? ` | Remote Proxy: ${REMOTE_PROXY_URL}` : ''}`);
   loadDynamicArtistClusters();
   loadArtistTagCache();

@@ -328,7 +328,7 @@ async function main() {
   {
     const tStart = performance.now();
     const { computeDossierTieBreaker, computeProfileMaturity, SEED_CADENCE_PERIOD, SEED_CADENCE_OFFSET_EUROVISION, ARCANE_CADENCE_PERIOD, SCENE_LOCKS, ACOUSTIC_DELTAS } = require('./matrix_queue_engine');
-    assert(SEED_CADENCE_PERIOD === 11 && SEED_CADENCE_OFFSET_EUROVISION === 2 && ARCANE_CADENCE_PERIOD === 11, 'cadence constants: seed 11-slot (offset #2 eurovision), arcane 11-slot');
+    assert(SEED_CADENCE_PERIOD === 7 && SEED_CADENCE_OFFSET_EUROVISION === 2 && ARCANE_CADENCE_PERIOD === 11, 'cadence constants: seed 7-slot (offset #2 eurovision), arcane 11-slot');
     assert(SCENE_LOCKS.italian.min === 0.98 && SCENE_LOCKS.jpop.min === 1.00 && SCENE_LOCKS.latin.min === 0.90 && SCENE_LOCKS.latin.floor === 0.74 && !SCENE_LOCKS.french, 'scene locks: it 0.98, ja 1.00, es-latin 0.90/floor 0.74, no fr lock');
     assert(ACOUSTIC_DELTAS.energySoft === 0.16 && ACOUSTIC_DELTAS.energyHard === 0.34 && ACOUSTIC_DELTAS.valenceSoft === 0.22 && ACOUSTIC_DELTAS.danceabilitySoft === 0.16 && ACOUSTIC_DELTAS.acousticnessSoft === 0.30, 'universal acoustic deltas calibrated');
 
@@ -392,11 +392,12 @@ async function main() {
     const cadenceSeed = { id: 'cadence-seed', artist: 'Cadence Seed', title: 'Cadence Seed Original', genre: 'alt-pop', bpm: 110, year: 2022 };
     registerTrack(cataloger, cadenceSeed);
     const qCadence = await generateMatrixQueue({ ...baseDeps, nasTracks: cadenceLib, seedSong: cadenceSeed, count: 30, enableDiscovery: false, deterministic: true, includeDiagnostics: true });
-    const cadenceSlots = [1, 12, 23].filter((s) => s <= qCadence.length);
+    // Period 7 with the 2-per-first-15-slots and total artist caps: hits at #1, #8, #22.
+    const cadenceSlots = [1, 8, 22].filter((s) => s <= qCadence.length);
     const cadenceHits = cadenceSlots.filter((s) => /cadence seed/i.test(qCadence[s - 1]?.artist || ''));
-    assert(cadenceHits.length === cadenceSlots.length, `seed artist cadence hits slots #1,#12,#23 (${cadenceHits.length}/${cadenceSlots.length})`);
+    assert(cadenceHits.length === cadenceSlots.length, `seed artist cadence hits slots #1,#8,#22 (${cadenceHits.length}/${cadenceSlots.length})`);
     const seedPlays30 = qCadence.filter((t) => /cadence seed/i.test(t.artist || '')).length;
-    assert(seedPlays30 >= 2 && seedPlays30 <= 3, `seed artist plays max 2-3 times in 30 slots (${seedPlays30})`);
+    assert(seedPlays30 >= 3 && seedPlays30 <= 5, `seed artist plays about 4 times in 30 slots (${seedPlays30})`);
     assert(new Set(qCadence.map((t) => t.id)).size === qCadence.length, 'seed cadence queue has zero duplicates');
 
     // 7a-bis. normalizeArtistKey: "The " prefix, primary credit; dedup title suffixes
@@ -1671,7 +1672,77 @@ async function main() {
     const pWithDur = durCat.synthesizePassport({ id: 'dur-b', artist: '99 Posse', title: 'Tarantelle pé campà', year: 2011, duration: 210 }, { deepEnriched: true });
     assert(pNoDur.scene === pWithDur.scene && pNoDur.vocalLanguage === pWithDur.vocalLanguage && pNoDur.bpm === pWithDur.bpm && pNoDur.genres.join(',') === pWithDur.genres.join(','), 'missing duration does not change passport scene/language/genres/bpm');
     assert(!isInterludeTrack({ title: 'Tarantelle pé campà', duration: null }) && !isInterludeTrack({ title: 'Tarantelle pé campà' }), 'missing duration is not treated as a short interlude');
+
+    // Quick test: queueMode pure/balanced/affinity + allowInfiniteDrift false/true.
+    const qmSeed = makePass('qm-seed', 'Quantum Seed Act', 'Quantum Seed Song', progGenres, 1974, { bpm: 128, energy: 0.60, danceability: 0.52, acousticness: 0.42 });
+    const qmNas = [qmSeed];
+    for (let i = 0; i < 8; i++) {
+      qmNas.push(makePass(`qm-nas-${i}`, `Quantum Affine ${i}`, `Quantum Song ${i}`,
+        i % 2 ? ['prog-rock', 'art-rock', 'classic-rock', 'psychedelic-rock'] : progGenres,
+        1971 + i, { bpm: 124 + i, energy: 0.56 + (i % 3) * 0.03, danceability: 0.50 + (i % 2) * 0.04, acousticness: 0.42 }));
+    }
+    const qmBaseDeps = {
+      nasTracks: qmNas, cataloger: qaCat, discoveryCache: null, discoveryGuard: null,
+      seedSong: qmSeed, count: 6, enableDiscovery: false, deterministic: true,
+      getNegativePenalty: () => 0, isSeasonalOrJunkTrack: () => false,
+      extractFeaturedArtists: (a, t) => norm.parseArtistCredits(a, t).featuredArtists,
+      getPrimaryArtist: (a) => norm.parseArtistCredits(a, '').primaryArtist,
+      normalizeText: (t) => String(t || '').toLowerCase().trim(),
+      normalizeArtistKey: (a) => String(a || '').toLowerCase().trim(),
+    };
+    for (const mode of ['pure', 'balanced', 'affinity']) {
+      const qMode = await generateMatrixQueue({ ...qmBaseDeps, queueMode: mode, allowInfiniteDrift: false });
+      assert(qMode.length > 0 && new Set(qMode.map((t) => String(t.id))).size === qMode.length,
+        `queueMode=${mode} produces a unique coherent queue (len=${qMode.length})`);
+    }
+    // Drift scenario: only 2 in-area tracks, the rest sits beyond the 2-hop wall (symphonic-metal shares rock macro).
+    const driftSeed = makePass('drift-seed', 'Drift Seed Act', 'Drift Seed Song', progGenres, 1974, { bpm: 128, energy: 0.60 });
+    const driftNas = [driftSeed,
+      makePass('drift-near-1', 'Drift Near One', 'Near Song', progGenres, 1973, { bpm: 126, energy: 0.60 }),
+      makePass('drift-near-2', 'Drift Near Two', 'Near Song Two', progGenres, 1975, { bpm: 130, energy: 0.61 }),
+    ];
+    for (let i = 0; i < 8; i++) {
+      const p = makePass(`drift-far-${i}`, `Drift Far ${i}`, `Far Song ${i}`, ['symphonic-metal', 'heavy-metal', 'prog-rock', 'art-rock'], 1972 + i, { bpm: 128, energy: 0.60 });
+      p.played = new Date(Date.now() - (90 + i * 30) * 86400000).toISOString();
+      p.playCount = 1;
+      driftNas.push(p);
+    }
+    const driftDeps = { ...qmBaseDeps, nasTracks: driftNas, seedSong: driftSeed, count: 6 };
+    const driftOff = await generateMatrixQueue({ ...driftDeps, queueMode: 'balanced', allowInfiniteDrift: false });
+    const driftOn = await generateMatrixQueue({ ...driftDeps, queueMode: 'balanced', allowInfiniteDrift: true });
+    assert(driftOff.length > 0 && driftOn.length >= driftOff.length,
+      `allowInfiniteDrift never shortens the queue (off=${driftOff.length}, on=${driftOn.length})`);
+    assert(new Set(driftOn.map((t) => String(t.id))).size === driftOn.length,
+      `allowInfiniteDrift keeps unique tracks (len=${driftOn.length})`);
   }
+
+  console.log('\n=== 4b. User Transitions (Per-User Affinity) ===');
+  const userTransitions = require('./user_transitions');
+  const utPrev = { id: 'ut-prev', artist: 'Transition Artist', title: 'Prev Song', genre: 'prog-rock' };
+  const utNext = { id: 'ut-next', artist: 'Transition Artist', title: 'Next Song', genre: 'prog-rock' };
+  const utPrevP = { genres: ['prog-rock', 'classic-rock', 'art-rock', 'psychedelic-rock'], bpm: 128, energy: 0.60, audioSource: 'local_dsp', sources: ['local_dsp'] };
+  const utNextP = { genres: ['prog-rock', 'classic-rock', 'art-rock', 'psychedelic-rock'], bpm: 128, energy: 0.60, audioSource: 'local_dsp', sources: ['local_dsp'] };
+  const utCold = userTransitions.scoreTransition('ut-user-a', utPrev, utNext, utNextP);
+  assert(utCold === 0, `user transitions cold-start returns 0 (${utCold})`);
+  const utRec = userTransitions.recordTransition('ut-user-a', utPrev, utNext, {
+    event: 'completion', isManual: true, prevPassport: utPrevP, nextPassport: utNextP,
+  });
+  const utBoost = userTransitions.scoreTransition('ut-user-a', utPrev, utNext, utNextP);
+  assert(utRec === true && utBoost > 0, `manual transition gives positive boost (${utBoost})`);
+  const utSkipTrack = { id: 'ut-skip', artist: 'Skip Artist', title: 'Skip Song', genre: 'pop' };
+  const utSkipP = { genres: ['pop'], bpm: 100, energy: 0.50, audioSource: 'local_dsp', sources: ['local_dsp'] };
+  userTransitions.recordTransition('ut-user-a', utPrev, utSkipTrack, {
+    event: 'skip', playedSeconds: 12, isManual: true, prevPassport: utPrevP, nextPassport: utSkipP,
+  });
+  const utPenalty = userTransitions.scoreTransition('ut-user-a', utPrev, utSkipTrack, utSkipP);
+  assert(utPenalty < 0, `rapid skip gives negative penalty (${utPenalty})`);
+  const utOther = userTransitions.scoreTransition('ut-user-b', utPrev, utNext, utNextP);
+  assert(utOther === 0, `transitions are isolated per user (${utOther})`);
+  const utBadUser = userTransitions.sanitizeUsername('../evil');
+  assert(utBadUser === '', 'unsafe username rejected by sanitizer');
+  userTransitions.flushTransitions('ut-user-a');
+  const utFile = path.join(tmpDir, 'user_profiles', 'ut-user-a_transitions.json');
+  assert(fs.existsSync(utFile), 'user transitions persisted to user_profiles/<user>_transitions.json');
 
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
 

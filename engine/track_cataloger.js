@@ -886,6 +886,12 @@ class TrackCataloger {
     return this.manualOverrides.get(String(trackId || '')) || null;
   }
 
+  _hasRealAudioData(passport) {
+    if (!passport) return false;
+    const sources = Array.isArray(passport.sources) ? passport.sources : [];
+    return passport.audioSource === 'local_dsp' || sources.includes('local_dsp') || sources.includes('acousticbrainz');
+  }
+
   /**
    * Bulk override: applies vocalLanguage and/or validated genres to every passport of the same artist.
    * Never modifies audio files. Returns the number of updated passports.
@@ -918,16 +924,29 @@ class TrackCataloger {
         p.genres = [...new Set([...validatedGenres, ...p.genres.filter((g) => matrix.GENRE_NODES[g])])].slice(0, 4);
         p.primaryMacro = String(matrix.GENRE_NODES[p.genres[0]]?.macro || matrix.GENRE_NODES[p.genres[0]]?.family || p.primaryMacro || 'other');
       }
-      const bpmEst = estimateTrackBpm(p.genres, p.estimatedBpm === true ? null : p.bpm);
-      if (!(Number(p.bpm) > 0) || p.estimatedBpm === true) {
-        p.bpm = bpmEst.bpm;
-        p.estimatedBpm = bpmEst.estimated;
+      const keepRealAudio = this._hasRealAudioData(passport);
+      if (keepRealAudio) {
+        if (passport.bpm !== undefined) p.bpm = passport.bpm;
+        if (passport.estimatedBpm !== undefined) p.estimatedBpm = passport.estimatedBpm;
+        if (typeof passport.energy === 'number') p.energy = passport.energy;
+        if (typeof passport.danceability === 'number') p.danceability = passport.danceability;
+        if (typeof passport.acousticness === 'number') p.acousticness = passport.acousticness;
+        if (typeof passport.electronicity === 'number') p.electronicity = passport.electronicity;
+        if (passport.audioAnalysis !== undefined) p.audioAnalysis = passport.audioAnalysis;
+        if (passport.audioSource !== undefined) p.audioSource = passport.audioSource;
+        if (passport.audioAnalysisVersion !== undefined) p.audioAnalysisVersion = passport.audioAnalysisVersion;
+      } else {
+        const bpmEst = estimateTrackBpm(p.genres, p.estimatedBpm === true ? null : p.bpm);
+        if (!(Number(p.bpm) > 0) || p.estimatedBpm === true) {
+          p.bpm = bpmEst.bpm;
+          p.estimatedBpm = bpmEst.estimated;
+        }
+        p.energy = estimateTrackEnergy(p.genres, p.bpm, p.moods);
+        p.electronicity = estimateTrackElectronicity(p.genres, p.moods, p.title);
+        p.acousticness = estimateTrackAcousticness(p.genres, p.moods, p.title);
+        p.danceability = estimateTrackDanceability(p.genres, p.bpm, p.moods, p.title);
       }
-      p.energy = estimateTrackEnergy(p.genres, p.bpm, p.moods);
       p.valence = estimateTrackValence(p.genres, p.bpm, p.moods, p.title);
-      p.electronicity = estimateTrackElectronicity(p.genres, p.moods, p.title);
-      p.acousticness = estimateTrackAcousticness(p.genres, p.moods, p.title);
-      p.danceability = estimateTrackDanceability(p.genres, p.bpm, p.moods, p.title);
       p.audioVector = {
         ...(p.audioVector || {}),
         energy: p.energy,
@@ -976,13 +995,31 @@ class TrackCataloger {
       p.scene = ov.scene;
     }
     p.manualOverride = { ...ov };
-    p.energy = typeof p.energy === 'number' ? p.energy : estimateTrackEnergy(p.genres, p.bpm, p.moods);
+    const keepRealAudio = this._hasRealAudioData(passport);
+    if (keepRealAudio) {
+      if (passport.bpm !== undefined) p.bpm = passport.bpm;
+      if (passport.estimatedBpm !== undefined) p.estimatedBpm = passport.estimatedBpm;
+      if (typeof passport.energy === 'number') p.energy = passport.energy;
+      if (typeof passport.danceability === 'number') p.danceability = passport.danceability;
+      if (typeof passport.acousticness === 'number') p.acousticness = passport.acousticness;
+      if (typeof passport.electronicity === 'number') p.electronicity = passport.electronicity;
+      if (passport.audioAnalysis !== undefined) p.audioAnalysis = passport.audioAnalysis;
+      if (passport.audioSource !== undefined) p.audioSource = passport.audioSource;
+      if (passport.audioAnalysisVersion !== undefined) p.audioAnalysisVersion = passport.audioAnalysisVersion;
+    }
+    p.energy = keepRealAudio && typeof passport.energy === 'number'
+      ? passport.energy
+      : (typeof p.energy === 'number' ? p.energy : estimateTrackEnergy(p.genres, p.bpm, p.moods));
     p.valence = estimateTrackValence(p.genres, p.bpm, p.moods, p.title);
-    p.electronicity = estimateTrackElectronicity(p.genres, p.moods, p.title);
+    p.electronicity = keepRealAudio && typeof passport.electronicity === 'number'
+      ? passport.electronicity
+      : estimateTrackElectronicity(p.genres, p.moods, p.title);
     const bpmEst = estimateTrackBpm(p.genres, p.bpm);
+    const vectorBpm = keepRealAudio && Number(p.bpm) > 0 ? Number(p.bpm) : bpmEst.bpm;
+    const vectorBpmEstimated = keepRealAudio ? p.estimatedBpm === true : bpmEst.estimated;
     p.danceability = typeof p.danceability === 'number'
       ? p.danceability
-      : estimateTrackDanceability(p.genres, bpmEst.bpm, p.moods, p.title);
+      : estimateTrackDanceability(p.genres, vectorBpm, p.moods, p.title);
     p.acousticness = typeof p.acousticness === 'number'
       ? p.acousticness
       : estimateTrackAcousticness(p.genres, p.moods, p.title);
@@ -992,12 +1029,12 @@ class TrackCataloger {
       danceability: p.danceability,
       acousticness: p.acousticness,
       electronicity: p.electronicity,
-      bpm: bpmEst.bpm,
-      bpmEstimated: bpmEst.estimated,
+      bpm: vectorBpm,
+      bpmEstimated: vectorBpmEstimated,
     };
     p.coords = matrix.computeTrack3DCoords(p.genres, {
       energy: p.energy,
-      tempo: bpmEst.bpm,
+      tempo: vectorBpm,
       moods: p.moods,
     });
     // Refresh warnings & confidence after manual correction
@@ -1420,13 +1457,16 @@ class TrackCataloger {
     if (!needsSchemaMigration && !needsVocalFallback && !needsBpmHeal && !needsLockHeal) return null;
 
     const moods = Array.isArray(p.moods) ? p.moods : [];
-    const energy = estimateTrackEnergy(genres, bpm, moods);
-    const valence = estimateTrackValence(genres, bpm, moods, p.title || song?.title || '');
-    const electronicity = estimateTrackElectronicity(genres, moods, p.title || song?.title || '');
-    const danceability = estimateTrackDanceability(genres, bpm, moods, p.title || song?.title || '');
-    const acousticness = estimateTrackAcousticness(genres, moods, p.title || song?.title || '');
+    const keepRealAudio = this._hasRealAudioData(p);
+    const finalBpm = keepRealAudio && Number(p.bpm) > 0 ? Number(p.bpm) : bpm;
+    const finalEstimatedBpm = keepRealAudio && typeof p.estimatedBpm === 'boolean' ? p.estimatedBpm : bpmInfo.estimated;
+    const energy = keepRealAudio && typeof p.energy === 'number' ? p.energy : estimateTrackEnergy(genres, finalBpm, moods);
+    const valence = estimateTrackValence(genres, finalBpm, moods, p.title || song?.title || '');
+    const electronicity = keepRealAudio && typeof p.electronicity === 'number' ? p.electronicity : estimateTrackElectronicity(genres, moods, p.title || song?.title || '');
+    const danceability = keepRealAudio && typeof p.danceability === 'number' ? p.danceability : estimateTrackDanceability(genres, finalBpm, moods, p.title || song?.title || '');
+    const acousticness = keepRealAudio && typeof p.acousticness === 'number' ? p.acousticness : estimateTrackAcousticness(genres, moods, p.title || song?.title || '');
     const primaryMacro = String(matrix.GENRE_NODES[genres[0]]?.macro || matrix.GENRE_NODES[genres[0]]?.family || 'other');
-    const coords = matrix.computeTrack3DCoords(genres, { energy, tempo: bpm, moods });
+    const coords = matrix.computeTrack3DCoords(genres, { energy, tempo: finalBpm, moods });
     const nextWarnings = warnings.filter((w) => w !== 'missing_bpm');
     const vocalLanguage = knownItalianFast
       ? 'it'
@@ -1445,8 +1485,8 @@ class TrackCataloger {
       seasonalLock: titleSeasonalFast || null,
       // (schiarita lingua: italiani sempre bloccati, global completato con en)
       coords,
-      bpm,
-      estimatedBpm: bpmInfo.estimated,
+      bpm: finalBpm,
+      estimatedBpm: finalEstimatedBpm,
       energy,
       valence,
       danceability,
@@ -1459,8 +1499,8 @@ class TrackCataloger {
         danceability,
         acousticness,
         electronicity,
-        bpm,
-        bpmEstimated: bpmInfo.estimated,
+        bpm: finalBpm,
+        bpmEstimated: finalEstimatedBpm,
       },
       metadataWarnings: nextWarnings,
       confidence,
@@ -1510,6 +1550,31 @@ class TrackCataloger {
     });
     if (!p) return null;
     const targetSchema = Number(opts.targetSchemaVersion) === 12 ? 12 : (Number(opts.targetSchemaVersion) === 14 ? 14 : this.getActiveSchemaVersion());
+    if (existing && this._hasRealAudioData(existing)) {
+      if (existing.bpm !== undefined) p.bpm = existing.bpm;
+      if (existing.estimatedBpm !== undefined) p.estimatedBpm = existing.estimatedBpm;
+      if (typeof existing.energy === 'number') p.energy = existing.energy;
+      if (typeof existing.danceability === 'number') p.danceability = existing.danceability;
+      if (typeof existing.acousticness === 'number') p.acousticness = existing.acousticness;
+      if (typeof existing.electronicity === 'number') p.electronicity = existing.electronicity;
+      if (existing.audioAnalysis !== undefined) p.audioAnalysis = existing.audioAnalysis;
+      if (existing.audioSource !== undefined) p.audioSource = existing.audioSource;
+      if (existing.audioAnalysisVersion !== undefined) p.audioAnalysisVersion = existing.audioAnalysisVersion;
+      p.valence = estimateTrackValence(p.genres, p.bpm, p.moods, p.title || song.title || '');
+      if (p.audioVector || Array.isArray(p.genres)) {
+        p.audioVector = {
+          ...(p.audioVector || {}),
+          energy: p.energy,
+          valence: p.valence,
+          danceability: p.danceability,
+          acousticness: p.acousticness,
+          electronicity: p.electronicity,
+          bpm: p.bpm,
+          bpmEstimated: p.estimatedBpm === true,
+        };
+        p.coords = matrix.computeTrack3DCoords(p.genres || [], { energy: p.energy, tempo: p.bpm, moods: p.moods });
+      }
+    }
     p.passportVersion = targetSchema;
     p.catalogSchemaVersion = targetSchema;
     p.rebuiltOnSchema = targetSchema;
@@ -2321,7 +2386,7 @@ class TrackCataloger {
             genres.some((g) => SOUNDTRACK_THEME_GENRES.has(g));
           const isItalianCantautoratoArtist =
             existing.scene === 'italian' &&
-            genres[0] === 'alt-rock' &&
+            ['alt-rock', 'mainstream-pop', 'pop-rock', 'indie-rock', 'indie-pop'].includes(genres[0]) &&
             (/\b(pino daniele|lucio dalla|lucio battisti|francesco de gregori|fabrizio de andr|renato zero|adriano celentano|zucchero|ivano fossati|claudio baglioni|antonello venditti)\b/i.test(existing.artist || '') ||
               genres.some((g) => g === 'folk' || g === 'singer-songwriter' || g === 'blues' || g === 'cantautorato'));
           const isPre1990RockAltBleed =
@@ -2351,7 +2416,7 @@ class TrackCataloger {
             dirty = true;
           }
           if (isItalianCantautoratoArtist) {
-            const preserved = genres.filter((g) => g !== 'alt-rock' && g !== 'indie-rock' && g !== 'post-punk-revival' && g !== 'cantautorato' && g !== 'italian-pop');
+            const preserved = genres.filter((g) => g !== 'alt-rock' && g !== 'mainstream-pop' && g !== 'pop-rock' && g !== 'indie-rock' && g !== 'indie-pop' && g !== 'post-punk-revival' && g !== 'cantautorato' && g !== 'italian-pop');
             genres = ['cantautorato', 'italian-pop', ...preserved].slice(0, 4);
             if (genres.length < 4 && !genres.includes('singer-songwriter')) genres.push('singer-songwriter');
             if (genres.length < 4 && !genres.includes('blues')) genres.push('blues');
@@ -2578,7 +2643,7 @@ class TrackCataloger {
           }
         }
         // Heal Italian heritage/cantautorato tracks stuck on generic alt-rock (e.g. Pino Daniele - Je So' Pazzo) even on current schema
-        if (existing.scene === 'italian' && existing.genres?.[0] === 'alt-rock' && !this.manualOverrides.has(id)) {
+        if (existing.scene === 'italian' && ['alt-rock', 'mainstream-pop', 'pop-rock', 'indie-rock', 'indie-pop'].includes(existing.genres?.[0] || '') && !this.manualOverrides.has(id)) {
           const exArtTags = this.artistTagCache.get(existingNormArtist) || [];
           const exId3 = `${existingCtxSong.genre || ''} ${(Array.isArray(existingCtxSong.genres) ? existingCtxSong.genres.map((g) => (typeof g === 'string' ? g : g?.name || '')).join(' ') : '')}`;
           const exTagText = `${exArtTags.join(' ')} ${exId3}`.toLowerCase();
@@ -2587,7 +2652,7 @@ class TrackCataloger {
           const exExplicitRock = /\b(grunge|punk|metal|hardcore|stoner|shoegaze|post-punk|indie rock|hard rock)\b/i.test(exTagText);
           if ((exIsHeritageIt || (exHasGenericOnly && !exExplicitRock))) {
             const preservedIt = (Array.isArray(existing.genres) ? existing.genres : []).filter(
-              (g) => !['alt-rock', 'indie-rock', 'post-punk-revival', 'indie-pop', 'cantautorato', 'italian-pop'].includes(g)
+              (g) => !['alt-rock', 'mainstream-pop', 'pop-rock', 'indie-rock', 'post-punk-revival', 'indie-pop', 'cantautorato', 'italian-pop'].includes(g)
             );
             const healedGenres = ['cantautorato', 'italian-pop', ...preservedIt];
             if (!healedGenres.includes('singer-songwriter')) healedGenres.push('singer-songwriter');

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v4.0.1-E11D48?style=flat-square" alt="Version v4.0.1" />
+  <img src="https://img.shields.io/badge/Version-v4.1.0-E11D48?style=flat-square" alt="Version v4.1.0" />
   <img src="https://img.shields.io/badge/Android-Media3%20%7C%20Android%20Auto-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
   <img src="https://img.shields.io/badge/Web-Expo%20Web%20%2B%20Nginx-009639?style=flat-square&logo=nginx&logoColor=white" alt="Web" />
   <img src="https://img.shields.io/badge/Docker-taktis--engine%20%2B%20taktis--web-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
@@ -33,7 +33,7 @@
 Born as a personal solo-developer project built around my own Navidrome library and shared with the self-hosted community, Taktis is designed for listeners who own their music library and want **audiophile-grade playback**, **zero telemetry**, and **intelligent, coherent queues** without giving up convenience:
 
 - **Hi-Fi Audio & Native Kotlin DSP:** Built on AndroidX Media3 (`ExoPlayer` + `MediaLibraryService`) with gapless playback, **10-band Equalizer** (`DynamicsProcessing` with legacy fallback), **Pre-Amp (`-12 dB` to `+12 dB`)**, **ReplayGain 2.0**, **L/R Stereo Balance**, **Mono Downmix**, configurable **Crossfade (`0–10s`)**, anti-click **Micro-Fade (`Off / 80 / 120 / 150 ms`)**, playback speed (`0.2x–4.0x`), **Synchronized LRC Lyrics** (NAS + LRCLIB with tap-to-seek), and full **Android Auto** support.
-- **3D Infinite Queue (`taktis-engine` 3.0):** Pure Node.js 20 microservice (zero npm dependencies) powered by a **175-micro-genre 3D Atlas**, multiplicative veto scoring, *Bridge & Drift* transitions, and anti-repeat protection. *No heavy GPU or waveform audio scanning required:* it builds per-track passports in background from ID3 tags, MusicBrainz, Last.fm, and Deezer metadata **without ever modifying your audio files**, generating queues in milliseconds on any NAS or Raspberry Pi. Scrobbling is handled natively via your Navidrome/Jellyfin server (compatible with Last.fm, ListenBrainz, Maloja, or Multi-Scrobbler).
+- **3D Infinite Queue (`taktis-engine` v4.1.0):** Pure Node.js 20 microservice (zero npm dependencies) powered by a **175-micro-genre 3D Atlas**, multiplicative veto scoring, *Bridge & Drift* transitions, and anti-repeat protection. *No heavy GPU or waveform audio scanning required:* it builds per-track passports in background from ID3 tags, MusicBrainz, Last.fm, and Deezer metadata **without ever modifying your audio files**, generating queues in milliseconds on any NAS or Raspberry Pi. Scrobbling is handled natively via your Navidrome/Jellyfin server (compatible with Last.fm, ListenBrainz, Maloja, or Multi-Scrobbler).
 - **Discovery Modes:** Rediscover forgotten tracks inside your own NAS library, enjoy **Weekly Discovery** playlists (ListenBrainz / Last.fm), and let the Infinite Queue blend your library with curated discovery slots.
 - **Connect, Jam & LAN P2P v2:**
   - **With NAS / Engine:** Full-App Mirror remote control, physical volume sync, **Taktis Jam** with 3-ping NTP `Auto-Sync`, 1-click Host EQ copy, and consent-based playlist sharing.
@@ -71,8 +71,8 @@ Born as a personal solo-developer project built around my own Navidrome library 
   <img src="assets/screenshots/taktis-web.jpg" width="760" alt="Taktis Web Player" />
 </p>
 <p align="center">
-  <strong>Taktis Engine 3.0 Dashboard &amp; Quick Connect QR (<code>:4536</code>)</strong><br/>
-  <img src="assets/screenshots/engine-dashboard.jpg" width="760" alt="Taktis Engine 3.0 Dashboard" />
+  <strong>Taktis Engine v4.1.0 Dashboard &amp; Quick Connect QR (<code>:4536</code>)</strong><br/>
+  <img src="assets/screenshots/engine-dashboard.jpg" width="760" alt="Taktis Engine v4.1.0 Dashboard" />
 </p>
 
 ---
@@ -109,7 +109,7 @@ docker compose up -d
 > **Local Audio DSP (optional):** If you mount your music folder read-only into `taktis-engine` (`/path/to/music:/music:ro`), enable `DefaultReportRealPath = true` under `[Subsonic]` in Navidrome's `navidrome.toml` (or env `ND_SUBSONIC_DEFAULTREPORTREALPATH=true`) so the Subsonic API returns real disk paths.
 
 - **Taktis Web Player:** `http://<NAS_HOST>:8088`
-- **Taktis Engine 3.0 & Web Dashboard:** `http://<NAS_HOST>:4536`
+- **Taktis Engine v4.1.0 & Web Dashboard:** `http://<NAS_HOST>:4536`
 - Open the Engine Dashboard on `:4536`: on first launch (unless `TAKTIS_ENGINE_ADMIN_SECRET` is already set in `.env`), you'll be guided to set an administrator password directly in the browser (stored securely with `scrypt` in `/app/engine/state/admin_auth.json`). Then scan the **Quick Connect QR Code** from the Taktis mobile app, and you're connected.
 
 For platform-specific guides (**CasaOS**, **ZimaOS**, **Portainer**, **Unraid**, **Synology DSM**, **TrueNAS Scale**, **Reverse Proxy HTTPS**), see [docs/01-installation-docker.md](docs/01-installation-docker.md).
@@ -122,7 +122,7 @@ For platform-specific guides (**CasaOS**, **ZimaOS**, **Portainer**, **Unraid**,
 | :--- | :--- |
 | [01 — Docker Installation](docs/01-installation-docker.md) | CasaOS, ZimaOS, Portainer, Unraid, Synology DSM, TrueNAS Scale, Docker CLI, env vars, HTTPS Reverse Proxy, Engine Dashboard & QR setup. |
 | [02 — User Guide](docs/02-user-guide.md) | Every screen and button explained: Home, Favorites, NAS vs Weekly Discovery, Infinite Queue, Player controls, Jam & Devices (NAS vs LAN P2P), Personalization, Cache & Local-Only. |
-| [03 — Architecture & Engine](docs/03-architecture-and-engine.md) | Taktis Mobile (Expo + Media3 + Kotlin DSP), `taktis-engine` 3.0 (175-micro-genre 3D Atlas, multiplicative scoring, Bridge & Drift, DiscoveryGuard, LRU cache, REST API), and `taktis-web`. |
+| [03 — Architecture & Engine](docs/03-architecture-and-engine.md) | Taktis Mobile (Expo + Media3 + Kotlin DSP), `taktis-engine` v4.1.0 (175-micro-genre 3D Atlas, multiplicative scoring, Bridge & Drift, DiscoveryGuard, LRU cache, REST API), and `taktis-web`. |
 | [04 — Troubleshooting & Logs](docs/04-troubleshooting-and-logs.md) | Enabling verbose diagnostics, 1-tap sanitized `taktis_diagnostics.log` export, and reporting issues effectively. |
 | [Privacy Policy](PRIVACY.md) | Zero telemetry, Android permissions breakdown, Keystore encryption, and Local-Only guarantees. |
 
